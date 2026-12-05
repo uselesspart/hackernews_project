@@ -43,10 +43,13 @@ def main():
     cutoff = float(np.percentile(np.abs(scores), 80))
     chosen = np.abs(scores) >= cutoff
     vectors = [cs.combined_doc_vec(r['text'], titles, context) for r in training]
+    balanced = cs.pseudo_label_indices(scores, [np.any(v) for v in vectors])
     report = {'training_rows': len(training), 'article_overlap': 0, 'confidence_cutoff': cutoff,
               'all_pseudo_labels': dict(Counter(map(int, labels))),
               'selected_rows': int(chosen.sum()), 'selected_pseudo_labels': dict(Counter(map(int, labels[chosen]))),
               'zero_vectors': sum(not np.any(v) for v in vectors),
+              'classwise_rows': len(balanced),
+              'classwise_pseudo_labels': dict(Counter(map(int, labels[balanced]))),
               'note': 'Pseudo-label diagnostics only; no evaluation labels used; no estimate of human accuracy.'}
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)

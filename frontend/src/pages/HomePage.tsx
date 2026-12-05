@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { useMeta, useTechList } from "../api/queries";
+import type { TechSort } from "../api/types";
 import { BarList } from "../components/charts";
+import { ContextAtlas } from "../components/ContextAtlas";
 import { SearchBox } from "../components/SearchBox";
 import { Button, ErrorState, Note, Section, Skeleton } from "../components/ui";
 import { COMMENTS, countLabel, DAYS, endSentence, formatPeriod, spanDays, STORIES } from "../lib/format";
@@ -18,7 +20,8 @@ export function HomePage() {
   return (
     <>
       <div className={styles.hero}>
-        <h1 className={styles.title}>Как Hacker News говорит о технологиях</h1>
+        <div className={styles.intro}>
+        <h1 className={styles.title}>Как Hacker News<br />говорит о технологиях</h1>
         <p className={styles.lead}>
           Найдите язык, базу данных, ИИ-модель или инструмент — покажем, сколько о нём пишут, с чем его
           связывают и каким тоном говорят в комментариях.
@@ -26,9 +29,11 @@ export function HomePage() {
         <div className={styles.search}>
           <SearchBox variant="hero" hotkey />
         </div>
-        <DatasetLine />
-        <p><Link to="/explore">Карта и категории</Link>{" · "}<Link to="/compare">Сравнить технологии</Link></p>
+        <p className={styles.paths}><Link to="/explore">Карта и категории →</Link><Link to="/compare">Сравнить технологии →</Link></p>
+        </div>
+        <ContextAtlas />
       </div>
+      <DatasetLine />
       <TopTechs />
     </>
   );
@@ -58,7 +63,8 @@ function DatasetLine() {
 }
 
 function TopTechs() {
-  const query = useTechList("stories", 1);
+  const [sort, setSort] = useState<TechSort>("stories");
+  const query = useTechList(sort, 1);
   const [all, setAll] = useState(false);
   const showSkeleton = useDelayedFlag(query.isPending);
 
@@ -80,15 +86,19 @@ function TopTechs() {
   } else if (query.data.length === 0) {
     body = <Note>Данных пока нет: пайплайн ещё не загрузил статьи. Поиск по каталогу технологий работает.</Note>;
   } else {
-    const techs = all ? query.data : query.data.slice(0, TOP_N);
+    const eligible = query.data.filter((t) => sort === "irr" ? t.irr.reliable : sort === "sentiment" ? t.sentiment.reliable : true);
+    const techs = all ? eligible : eligible.slice(0, TOP_N);
     body = (
       <>
         <BarList
-          label="Технологии по числу статей"
+          label="Рейтинг технологий"
           items={techs.map((t) => ({
             key: t.key,
             label: t.name,
-            value: t.stories,
+            value: sort === "comments" ? t.comments : sort === "irr" ? t.irr.value ?? 0 :
+              sort === "sentiment" ? ((t.sentiment.index ?? 0) + 1) / 2 : t.stories,
+            valueText: sort === "irr" ? `×${t.irr.value?.toFixed(2)}${t.irr.significant_adjusted ? " · q < 0,05" : ""}` :
+              sort === "sentiment" ? t.sentiment.index?.toFixed(2) : undefined,
             to: `/tech/${t.key}`,
           }))}
         />
@@ -104,7 +114,15 @@ function TopTechs() {
   }
 
   return (
-    <Section id="top" title="Чаще всего в заголовках" lead="Число статей, в заголовке которых упоминается технология.">
+    <Section id="top" title="Рейтинги технологий" lead="Сравнение в пределах одной исторической выборки."
+      aside={<label className={styles.sort}>Показатель <select aria-label="Показатель" value={sort} onChange={(event) => { setSort(event.target.value as TechSort); setAll(false); }}>
+        <option value="stories">Число статей</option><option value="comments">Число комментариев</option>
+        <option value="sentiment">Общий тон</option><option value="irr">Вовлечённость IRR</option>
+      </select></label>}>
+      {sort === "sentiment" && <Note>Индекс от −1 до +1. Длина полосы соответствует (индекс + 1) / 2.
+        Показаны оценки минимум по 30 комментариям. Это не рейтинг качества технологий.</Note>}
+      {sort === "irr" && <Note>Показаны только доступные оценки регрессии. Связь не является причинной;
+        отметка q &lt; 0,05 учитывает множественные проверки.</Note>}
       {body}
     </Section>
   );

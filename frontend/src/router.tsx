@@ -6,6 +6,7 @@ import { NotFoundPage } from "./pages/NotFoundPage";
 import { TechPage } from "./pages/TechPage";
 import { ComparePage } from "./pages/ComparePage";
 import { ExplorePage } from "./pages/ExplorePage";
+import { MethodologyPage } from "./pages/MethodologyPage";
 
 export const routes: RouteObject[] = [
   {
@@ -15,6 +16,8 @@ export const routes: RouteObject[] = [
       { path: "/tech/:key", element: <TechPage /> },
       { path: "/compare", element: <ComparePage /> },
       { path: "/explore", element: <ExplorePage /> },
+      { path: "/category/:category", element: <ExplorePage /> },
+      { path: "/methodology", element: <MethodologyPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

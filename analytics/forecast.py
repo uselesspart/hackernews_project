@@ -1,5 +1,6 @@
 """One-week mention-share forecasts with expanding-window, chronological evaluation."""
 from datetime import timedelta
+from math import ceil
 
 import numpy as np
 import pandas as pd
@@ -118,7 +119,29 @@ def evaluate_series(frame, min_mentions=30):
                   beats_baseline=mae < baseline_mae,
                   test_start=str(frame.week.iloc[test_start].date()),
                   validation_start=str(frame.week.iloc[validation_start].date()))
+    # Method selection precedes calibration. Test residuals can calibrate the NEXT
+    # forecast, but must never be reported as independent coverage validation.
+    errors = [abs(row['actual'] - row['prediction']) for row in test]
+    result['uncertainty'] = forecast_interval(result['share'], errors)
     return result, rows
+
+
+def forecast_interval(point, errors, coverage=.9):
+    """Split-conformal radius; short calibration samples explicitly abstain.
+
+    Time series are dependent: nominal coverage is not a guaranteed coverage claim.
+    """
+    errors = np.asarray(errors, dtype=float)
+    if not 0 < coverage < 1 or not np.isfinite(errors).all() or (errors < 0).any():
+        raise ValueError('Finite nonnegative errors and coverage in (0, 1) required')
+    rank = ceil((len(errors) + 1) * coverage)
+    output = {'status': 'insufficient_calibration', 'calibration_weeks': len(errors),
+              'nominal_coverage': coverage, 'low': None, 'high': None,
+              'coverage_validated': False}
+    if rank <= len(errors):
+        radius = float(np.sort(errors)[rank - 1])
+        output.update(status='experimental', low=max(0., point - radius), high=min(1., point + radius))
+    return output
 
 
 def run_forecasts(session):

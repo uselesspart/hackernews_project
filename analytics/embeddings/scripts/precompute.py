@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
 
 from analytics.catalog import tech_info
+from analytics.embeddings.inference import load_vectors
 from analytics.embeddings.patterns import COMPILED_PATTERNS
 from analytics.embeddings.projection import embed_2d
 from analytics.embeddings.scripts.calculate_irr import compute_irr
@@ -198,7 +199,7 @@ def precompute(session: Session, *, context_model: str | None = None, titles_mod
     neighbors, coords = {}, {}
     if context_model:
         print("Соседи и карта по модели контекста...")
-        kv = Word2Vec.load(context_model).wv
+        kv = load_vectors(context_model)
         report = quality_report(kv, list(techs))
         print(format_report(report))
         if report["degenerate"] and not allow_degenerate:

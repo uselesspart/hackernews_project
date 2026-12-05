@@ -158,7 +158,17 @@ class Timeline(BaseModel):
     points: list[TimelinePoint]
 
 
+class ForecastUncertainty(BaseModel):
+    status: Literal['insufficient_calibration', 'experimental']
+    calibration_weeks: int
+    nominal_coverage: float
+    low: float | None = None
+    high: float | None = None
+    coverage_validated: bool = False
+
+
 class Forecast(BaseModel):
+    uncertainty: ForecastUncertainty | None = None
     status: Literal["available", "insufficient_data", "not_computed"]
     weeks: int = 0
     mentions: int = 0

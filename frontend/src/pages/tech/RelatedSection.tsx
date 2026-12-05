@@ -47,6 +47,8 @@ export function RelatedSection({ profile }: { profile: TechProfile }) {
           <div>
             <h3 className={styles.subTitle}>Обсуждают в похожем контексте</h3>
             <p className={styles.subLead}>По близости слов в комментариях (модель Word2Vec), от самых близких.</p>
+            <p className={styles.subLead}>Для редких технологий соседи могут быть неустойчивыми.
+              <Link to="/methodology"> Проверить модель на сервере</Link></p>
             {/* Значения близости не показываем: на малом корпусе они почти одинаковы и создают ложную точность */}
             <ol className={styles.neighbors}>
               {neighbors.slice(0, SHOWN).map((t) => (
@@ -55,6 +57,19 @@ export function RelatedSection({ profile }: { profile: TechProfile }) {
                 </li>
               ))}
             </ol>
+            {profile.map && <svg viewBox="0 0 400 180" role="group" aria-label={`Фрагмент карты рядом с ${name}`} style={{ width: "100%", maxHeight: "180px" }}>
+              {[profile.key, ...neighbors.map((n) => n.key)].map((key) => {
+                const point = techs.find((t) => t.key === key);
+                if (!point || point.map_x == null || point.map_y == null) return null;
+                const mapped = techs.filter((t) => [profile.key, ...neighbors.map((n) => n.key)].includes(t.key) && t.map_x != null && t.map_y != null);
+                const xs = mapped.map((t) => t.map_x as number), ys = mapped.map((t) => t.map_y as number);
+                const x = 35 + (point.map_x - Math.min(...xs)) * 300 / (Math.max(...xs) - Math.min(...xs) || 1);
+                const y = 25 + (point.map_y - Math.min(...ys)) * 115 / (Math.max(...ys) - Math.min(...ys) || 1);
+                return <a key={key} href={`/tech/${key}`}><circle cx={x} cy={y} r={key === profile.key ? 7 : 4} fill="var(--data-bar)" />
+                  <text x={x + 8} y={y + 4} fill="var(--text)" fontSize="12">{point.name}</text></a>;
+              })}
+            </svg>}
+            <p><Link to="/explore">Открыть полную карту</Link></p>
           </div>
         )}
         {sameCategory.length > 0 && (

@@ -10,7 +10,7 @@ describe("прогноз интереса", () => {
       test_mae: .002, baseline_mae: .001, test_weeks: 4, beats_baseline: false, experimental: true }} />);
     expect(screen.getByText(/не описывает текущий интерес/)).toBeInTheDocument();
     expect(screen.getByText(/Преимущество перед базовым прогнозом.*не получено/)).toBeInTheDocument();
-    expect(screen.getByText(/доверительный интервал не рассчитан/)).toBeInTheDocument();
+    expect(screen.getByText(/нужно минимум 9 прошлых ошибок/)).toBeInTheDocument();
   });
   it("объясняет нехватку истории без численного прогноза", () => {
     render(<ForecastResult forecast={{ status: "insufficient_data", weeks: 3, mentions: 9,

@@ -28,7 +28,8 @@ def main():
         available = [r for r in results.values() if r['status'] == 'available']
         report = {'target': 'share of all live titled stories mentioning a technology',
                   'horizon_weeks': 1, 'selection': 'expanding-window validation MAE only',
-                  'intervals': 'not estimated; point forecasts are experimental',
+                  'intervals': 'post-selection residual calibration; abstain if fewer than 9 weeks; '
+                               'time-series coverage is not guaranteed',
                   'available': len(available),
                   'beats_last_value': sum(r['beats_baseline'] for r in available),
                   'technologies': results}

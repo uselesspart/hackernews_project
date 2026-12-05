@@ -9,6 +9,7 @@ def _csv_env(name: str, default: str) -> list[str]:
 
 @dataclass(frozen=True)
 class Settings:
+    context_model: str = field(default_factory=lambda: os.environ.get("HN_CONTEXT_MODEL", ""))
     db_url: str = field(default_factory=lambda: os.environ.get("HN_DB_URL", "sqlite:///hn.db"))
     # Адреса фронтенда в разработке (Vite — 5173, CRA/Next — 3000)
     cors_origins: list[str] = field(

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Link, Outlet, ScrollRestoration, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-router-dom";
 
 import { useMeta } from "../api/queries";
 import { endSentence, formatDate, formatPeriod } from "../lib/format";
@@ -37,6 +37,12 @@ export function Layout() {
             </span>
             <span className={styles.brandText}>технологии</span>
           </Link>
+          <nav className={styles.navigation} aria-label="Основная навигация">
+            <NavLink to="/" end>Обзор</NavLink>
+            <NavLink to="/explore">Карта</NavLink>
+            <NavLink to="/compare">Сравнение</NavLink>
+            <NavLink to="/methodology">Методология</NavLink>
+          </nav>
           <div className={styles.headerSearch}>{!isHome && <SearchBox variant="compact" hotkey />}</div>
           <ThemeToggle />
         </div>
@@ -71,6 +77,8 @@ function Footer() {
   return (
     <footer className={styles.footer}>
       <div className={styles.footerInner}>
+        <p><Link to="/methodology">Методология и ML</Link>{" · "}
+          <a href="https://github.com/uselesspart/hackernews_project">Код проекта</a></p>
         {meta?.period_start && meta.period_end && (
           <p>
             {endSentence(

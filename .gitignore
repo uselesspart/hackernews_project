@@ -6,6 +6,8 @@ __pycache__/
 *.pyo
 .pytest_cache/
 .ruff_cache/
+build/
+*.egg-info/
 
 # Local datasets, models, and database files
 raw_data/

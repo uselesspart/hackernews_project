@@ -1,6 +1,5 @@
 from collections.abc import Iterable
 from datetime import UTC, datetime
-from html import unescape
 from pathlib import Path
 
 from sqlalchemy import select
@@ -86,7 +85,9 @@ class HNHandler:
             "author": item.get("by"),
             "parent": item.get("parent"),
             "time": _utc(item.get("time")),
-            "text": unescape(text) if isinstance(text, str) else None,
+            # Keep source HTML: decoding escaped tags here loses the distinction
+            # between literal code and real formatting before clean_text runs.
+            "text": text if isinstance(text, str) else None,
             **_flags(item),
         }
 

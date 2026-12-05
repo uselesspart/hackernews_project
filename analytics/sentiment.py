@@ -37,7 +37,10 @@ class CommentParts:
 
 
 def split_comment(raw: str | None) -> CommentParts:
-    """Абзацы прозы без цитат и блоков кода. Текст в БД уже раскодирован (ingest), теги — как в HN."""
+    """Проза без цитат и блоков кода; HTML entities decode only after removing real tags.
+
+    Older databases contain predecoded text; both representations are accepted.
+    """
     if not raw:
         return CommentParts((), False, False)
     without_code, n_code = _PRE.subn("<p>", raw)

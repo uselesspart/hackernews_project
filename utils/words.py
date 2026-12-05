@@ -4,6 +4,7 @@ from collections import Counter
 from utils.clean_text import clean_text
 
 EN_STOP = {
+    "<NUM>", "<URL>",
     #html
     "href","rel","nofollow","https",
 

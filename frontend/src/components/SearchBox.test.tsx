@@ -22,7 +22,7 @@ describe("поиск", () => {
   it("находит по синониму и объясняет совпадение", async () => {
     const user = userEvent.setup();
     renderRoute("/");
-    await user.type(screen.getByRole("combobox"), "golang");
+    await user.type(screen.getByRole("combobox", { name: "Найти технологию" }), "golang");
     const option = await screen.findByRole("option", { name: /^Go/ });
     expect(option).toHaveTextContent("по запросу «golang»");
     expect(option).toHaveTextContent("Язык программирования");
@@ -31,7 +31,7 @@ describe("поиск", () => {
   it("стрелки и Enter ведут на страницу технологии", async () => {
     const user = userEvent.setup();
     const { router } = renderRoute("/");
-    const input = screen.getByRole("combobox");
+    const input = screen.getByRole("combobox", { name: "Найти технологию" });
     await user.type(input, "golang");
     await screen.findByRole("option", { name: /^Go/ });
     await user.keyboard("{ArrowDown}");
@@ -44,7 +44,7 @@ describe("поиск", () => {
   it("сообщает, что технологию не отслеживаем, и закрывается по Esc", async () => {
     const user = userEvent.setup();
     renderRoute("/");
-    const input = screen.getByRole("combobox");
+    const input = screen.getByRole("combobox", { name: "Найти технологию" });
     await user.type(input, "zzzz");
     expect(await screen.findByText(/«zzzz» мы не отслеживаем/)).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Ничего не найдено");
@@ -58,6 +58,6 @@ describe("поиск", () => {
     const user = userEvent.setup();
     renderRoute("/");
     await user.keyboard("/");
-    expect(screen.getByRole("combobox")).toHaveFocus();
+    expect(screen.getByRole("combobox", { name: "Найти технологию" })).toHaveFocus();
   });
 });

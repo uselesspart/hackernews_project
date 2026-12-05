@@ -38,6 +38,25 @@ def update_ids(session, latest, max_items, refresh_days, now):
     return new + refresh
 
 
+def finish_batch(session, payload, context_model, checkpoint):
+    """Keep the payload pending until every derived table has been committed.
+
+    Ingestion is an upsert, so a failed post-ingestion run safely replays the same
+    payload instead of using the new max ID to skip incomplete processing.
+    """
+    HNHandler(session.get_bind()).ingest_from_path(payload)
+    classify_stories(session)
+    session.commit()
+    precompute(session, context_model=context_model, lemmatize=False)
+    _, forecasts, _ = run_forecasts(session)
+    for key, tid in session.execute(select(Tech.name, Tech.id)):
+        session.merge(TechForecast(tech_id=tid, payload=forecasts.get(key, {
+            'status': 'insufficient_data', 'weeks': 0, 'mentions': 0}),
+            computed_at=datetime.now(UTC).replace(tzinfo=None)))
+    session.commit()
+    checkpoint.unlink()
+
+
 @cli_main
 def main():
     p = argparse.ArgumentParser(description=__doc__)
@@ -51,6 +70,20 @@ def main():
     args = p.parse_args()
     if args.workers < 1:
         raise ValueError('workers must be positive')
+    out = Path(args.output_dir)
+    checkpoint = out / 'pending_batch.json'
+    if checkpoint.is_file():
+        state = json.loads(checkpoint.read_text(encoding='utf-8'))
+        if state['db'] != args.db or state['context_model'] != args.context_model:
+            raise ValueError('Pending batch belongs to another database/model; use its original arguments')
+        if args.dry_run:
+            print(json.dumps({'pending_batch': state, 'action': 'resume before fetching newer items'}))
+            return 0
+        with session_scope(args.db) as session:
+            finish_batch(session, Path(state['payload']), args.context_model, checkpoint)
+        (out / 'last_success.json').write_text(json.dumps({
+            'completed_at': datetime.now(UTC).isoformat(), 'resumed': True}, indent=2), encoding='utf-8')
+        return 0
     retriever = HNRetriever()
     latest = retriever.get_maxitem_id()
     with session_scope(args.db) as session:
@@ -59,22 +92,13 @@ def main():
                           'last': max(ids) if ids else None, 'hn_latest': latest}))
         if args.dry_run or not ids:
             return 0
-        out = Path(args.output_dir)
         out.mkdir(parents=True, exist_ok=True)
         stats = download_items_streaming(iter(ids), retriever, out / 'items.jsonl.gz', workers=args.workers)
         if stats['errors']:
             raise ValueError(f"{stats['errors']} downloads failed; database unchanged. Retry this batch.")
-        HNHandler(session.get_bind()).ingest_from_path(out / 'items.jsonl.gz')
-        # Only live titles are classified; deleted/dead links are excluded downstream.
-        classify_stories(session)
-        session.commit()
-        precompute(session, context_model=args.context_model, lemmatize=False)
-        _, forecasts, _ = run_forecasts(session)
-        for key, tid in session.execute(select(Tech.name, Tech.id)):
-            session.merge(TechForecast(tech_id=tid, payload=forecasts.get(key, {
-                'status': 'insufficient_data', 'weeks': 0, 'mentions': 0}),
-                computed_at=datetime.now(UTC).replace(tzinfo=None)))
-        session.commit()
+        checkpoint.write_text(json.dumps({'db': args.db, 'context_model': args.context_model,
+                                         'payload': str((out / 'items.jsonl.gz').resolve())}), encoding='utf-8')
+        finish_batch(session, out / 'items.jsonl.gz', args.context_model, checkpoint)
         (out / 'last_success.json').write_text(json.dumps({
             'completed_at': datetime.now(UTC).isoformat(), 'download': stats,
             'note': 'Models are reused; Word2Vec is not retrained during a refresh.'}, default=str, indent=2),

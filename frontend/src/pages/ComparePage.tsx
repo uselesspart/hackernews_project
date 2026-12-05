@@ -5,6 +5,7 @@ import { getJson } from "../api/client";
 import { useTechList } from "../api/queries";
 import type { TechProfile } from "../api/types";
 import { Note } from "../components/ui";
+import { ComparisonCharts } from "../components/ComparisonCharts";
 import { useDocumentTitle } from "../lib/hooks";
 import styles from "./ExplorePage.module.css";
 
@@ -52,6 +53,7 @@ export function ComparePage() {
       <tbody>{rows.map(([label, value]) => <tr key={label}><th scope="row">{label}</th>
         {profiles.map((p) => <td key={p.key}>{value(p)}</td>)}</tr>)}</tbody>
     </table></div>}
+    {profiles.length > 0 && <ComparisonCharts profiles={profiles} />}
     <Note>Общий тон комментария и отношение к технологии — разные оценки. IRR показывает наблюдаемую
       связь с числом комментариев, а не причинный эффект. Интервалы 95 % относятся к отдельным оценкам.</Note>
   </article>;

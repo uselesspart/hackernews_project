@@ -1,3 +1,6 @@
+Сценарий защиты: [docs/DEFENSE.md](docs/DEFENSE.md). Слайды: [docs/presentation.html](docs/presentation.html).
+Сводная таблица экспериментов: [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
+
 Локальная презентация: после `cd frontend; npm run build` вернитесь в корень и выполните
 `venv\Scripts\python.exe -m scripts.demo`. API и интерфейс работают на одном адресе
 `http://127.0.0.1:8000`; отдельный Node-сервер при показе не нужен.

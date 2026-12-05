@@ -24,11 +24,12 @@ export function BarList({ items, label }: { items: BarItem[]; label: string }) {
   const max = Math.max(...items.map((i) => i.value), 0);
   return (
     <ol className={styles.barList} aria-label={label}>
-      {items.map((item) => {
+      {items.map((item, index) => {
         const pct = max > 0 ? (item.value / max) * 100 : 0;
         const text = item.valueText ?? formatInt(item.value);
         return (
           <li key={item.key} className={styles.barRow}>
+            <span className={styles.barPosition} aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
             <span className={styles.barLabel}>
               {item.to ? (
                 <Link to={item.to}>{item.label}</Link>

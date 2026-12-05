@@ -30,16 +30,26 @@ def main():
     parser.add_argument('--frontend', type=Path, default=Path('frontend/dist'))
     parser.add_argument('--port', type=int, default=8000)
     parser.add_argument('--check', action='store_true', help='Validate the demo without starting a server')
+    parser.add_argument('--context-model', type=Path, default=Path('artifacts/study/models/context.kv'))
     args = parser.parse_args()
     db, frontend = args.db.resolve(), args.frontend.resolve()
     if not 1 <= args.port <= 65535:
         raise ValueError('port must be between 1 and 65535')
     counts = check_demo(db, frontend)
+    model = args.context_model.resolve()
+    if not model.is_file() and args.context_model == Path('artifacts/study/models/context.kv'):
+        model = Path('artifacts/study/models/context.model').resolve()
+    if not model.is_file():
+        raise ValueError(f'Context model not found: {model}')
+    from analytics.embeddings.inference import load_vectors
+    vectors = load_vectors(str(model))
+    print(f'Model: {model.name}; vocabulary={len(vectors)}; dimensions={vectors.vector_size}', flush=True)
     print(f'Database: {db}\nDataset: {counts}\nLocal demo: http://127.0.0.1:{args.port}', flush=True)
     if args.check:
         return 0
     os.environ['HN_DB_URL'] = f'sqlite:///{db.as_posix()}'
     os.environ['HN_FRONTEND_DIR'] = str(frontend)
+    os.environ['HN_CONTEXT_MODEL'] = str(model)
     import uvicorn
     uvicorn.run('api.main:create_app', factory=True, host='127.0.0.1', port=args.port, log_level='info')
     return 0

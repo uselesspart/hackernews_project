@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from analytics.forecast import evaluate_series, weekly_shares
+from analytics.forecast import evaluate_series, forecast_interval, weekly_shares
 from api.config import Settings
 from api.main import create_app
 from db import session_scope
@@ -44,10 +44,19 @@ def test_constant_series_baseline_and_missing_data():
     assert result['share'] == pytest.approx(.1)
     assert result['test_mae'] == 0
     assert result['beats_baseline'] is False
+    assert result['uncertainty']['status'] == 'insufficient_calibration'
     assert evaluate_series(series([.1] * 15))[0]['status'] == 'insufficient_data'
     frame = series([.1] * 16)
     frame.loc[5, 'share'] = np.nan
     assert evaluate_series(frame)[0]['status'] == 'insufficient_data'
+
+
+def test_uncertainty_requires_enough_postselection_calibration():
+    assert forecast_interval(.1, [.02] * 4)['low'] is None
+    interval = forecast_interval(.1, [.02] * 9)
+    assert interval['low'] == pytest.approx(.08)
+    assert interval['high'] == pytest.approx(.12)
+    assert interval['coverage_validated'] is False
 
 
 def test_only_complete_weeks_and_denominator_includes_nontech(db_url):

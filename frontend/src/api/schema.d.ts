@@ -140,6 +140,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ml/neighbors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Neighbors */
+        get: operations["neighbors_api_ml_neighbors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -211,6 +228,7 @@ export interface components {
         };
         /** Forecast */
         Forecast: {
+            uncertainty?: components["schemas"]["ForecastUncertainty"] | null;
             /**
              * Status
              * @enum {string}
@@ -258,6 +276,27 @@ export interface components {
             /** Computed At */
             computed_at?: string | null;
         };
+        /** ForecastUncertainty */
+        ForecastUncertainty: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "insufficient_calibration" | "experimental";
+            /** Calibration Weeks */
+            calibration_weeks: number;
+            /** Nominal Coverage */
+            nominal_coverage: number;
+            /** Low */
+            low?: number | null;
+            /** High */
+            high?: number | null;
+            /**
+             * Coverage Validated
+             * @default false
+             */
+            coverage_validated: boolean;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -302,6 +341,42 @@ export interface components {
              * @default 0
              */
             n: number;
+        };
+        /** LiveNeighbor */
+        LiveNeighbor: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Similarity */
+            similarity: number;
+            /** Occurrences */
+            occurrences: number | null;
+            /** Reliable */
+            reliable: boolean;
+        };
+        /** LiveNeighbors */
+        LiveNeighbors: {
+            /** Technology */
+            technology: string;
+            /**
+             * Method
+             * @default Word2Vec cosine similarity
+             */
+            method: string;
+            /**
+             * Computed At Request
+             * @default true
+             */
+            computed_at_request: boolean;
+            /** Vector Size */
+            vector_size: number;
+            /** Vocabulary */
+            vocabulary: number;
+            /** Elapsed Ms */
+            elapsed_ms: number;
+            /** Neighbors */
+            neighbors: components["schemas"]["LiveNeighbor"][];
         };
         /** MapPoint */
         MapPoint: {
@@ -765,6 +840,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Forecast"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    neighbors_api_ml_neighbors_get: {
+        parameters: {
+            query?: {
+                tech?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveNeighbors"];
                 };
             };
             /** @description Validation Error */
