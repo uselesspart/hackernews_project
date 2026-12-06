@@ -15,6 +15,7 @@ export function Layout() {
   const isHome = location.pathname === "/";
   const mainRef = useRef<HTMLElement>(null);
   const prevPath = useRef(location.pathname);
+  const initialLocationKey = useRef(location.key);
 
   // После перехода по ссылке фокус и экранный диктор начинают с нового содержимого, а не со ссылки старой страницы.
   // Сравнение с прошлым путём, а не флаг «первый рендер»: StrictMode повторно запускает эффекты при монтировании
@@ -24,11 +25,36 @@ export function Layout() {
     mainRef.current?.focus({ preventScroll: true });
   }, [location.pathname]);
 
+  // При прямой ссылке раздел может появиться только после загрузки данных.
+  // Уже существующие цели и восстановление истории обрабатывает ScrollRestoration.
+  useEffect(() => {
+    if (!location.hash) return;
+    let id: string;
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
+    const existing = document.getElementById(id);
+    if (existing) {
+      // При перезагрузке history.state может содержать позицию от предыдущего
+      // открытия. Входящая ссылка с разделом должна иметь приоритет над ней.
+      if (location.key === initialLocationKey.current) existing.scrollIntoView({ block: "start" });
+      return;
+    }
+    const observer = new MutationObserver(() => {
+      const target = document.getElementById(id);
+      if (target) {
+        target.scrollIntoView({ block: "start" });
+        observer.disconnect();
+      }
+    });
+    observer.observe(mainRef.current ?? document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [location.pathname, location.hash]);
+
   return (
     <div className={styles.shell}>
-      <a className={styles.skip} href="#main">
+      <Link className={styles.skip} to={{ search: location.search, hash: "#main" }}
+        onClick={() => mainRef.current?.focus({ preventScroll: true })}>
         К содержимому
-      </a>
+      </Link>
       <header className={styles.header}>
         <div className={styles.headerInner}>
           <Link to="/" className={styles.brand} aria-label="Технологии на Hacker News — на главную">

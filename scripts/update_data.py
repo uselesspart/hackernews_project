@@ -6,6 +6,7 @@ from pathlib import Path
 
 from sqlalchemy import func, select
 
+from analytics.calibration import sentiment_thresholds
 from analytics.embeddings.scripts.classify_tech import classify_stories
 from analytics.embeddings.scripts.precompute import precompute
 from analytics.forecast import run_forecasts
@@ -47,7 +48,9 @@ def finish_batch(session, payload, context_model, checkpoint):
     HNHandler(session.get_bind()).ingest_from_path(payload)
     classify_stories(session)
     session.commit()
-    precompute(session, context_model=context_model, lemmatize=False)
+    whole_threshold, aspect_threshold = sentiment_thresholds()
+    precompute(session, context_model=context_model, lemmatize=False,
+               threshold=whole_threshold, aspect_threshold=aspect_threshold)
     _, forecasts, _ = run_forecasts(session)
     for key, tid in session.execute(select(Tech.name, Tech.id)):
         session.merge(TechForecast(tech_id=tid, payload=forecasts.get(key, {

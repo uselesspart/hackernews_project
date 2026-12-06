@@ -13,7 +13,8 @@ whole-comment and aspect sentiment, engagement, and experimental weekly mention-
 
 The owner will demonstrate the application locally and stream it at the project defense; public hosting is unnecessary.
 The demo must run without external font or asset requests. Historical records cover April–August 2024.
-Human annotation is unfinished: AI-label results must remain identified as preliminary.
+Partial human annotation has been evaluated: 145 comments, 400 holdout titles and 100 neighbor pairs.
+One reviewer; limited sample. Historical AI-label experiments remain separate. Aspect sentiment is experimental.
 Dataset and annotation files live under ignored artifacts directories and must not enter frontend bundles.
 
 ## Existing Workflows

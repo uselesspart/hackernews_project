@@ -53,7 +53,7 @@ function TechView({ profile, meta }: { profile: TechProfile; meta: DatasetMeta |
             <DomainsSection domains={profile.domains} />
           </div>
           <TimelineSection techKey={profile.key} meta={meta} />
-          <ForecastSection techKey={profile.key} />
+          <ForecastSection techKey={profile.key} techName={profile.name} />
           <RelatedSection profile={profile} />
           <MethodNote meta={meta} />
         </>
@@ -78,7 +78,7 @@ function PageNav({ profile }: { profile: TechProfile }) {
       <ul>
         {links.map(([id, label]) => (
           <li key={id}>
-            <a href={`#${id}`}>{label}</a>
+            <Link to={`#${id}`}>{label}</Link>
           </li>
         ))}
       </ul>

@@ -30,6 +30,7 @@ export function HomePage() {
           <SearchBox variant="hero" hotkey />
         </div>
         <p className={styles.paths}><Link to="/explore">Карта и категории →</Link><Link to="/compare">Сравнить технологии →</Link></p>
+        <p className={styles.paths}><Link to="/methodology#human-evaluation">Результаты человеческой проверки →</Link></p>
         </div>
         <ContextAtlas />
       </div>

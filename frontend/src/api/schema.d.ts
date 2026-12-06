@@ -157,6 +157,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/evaluation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Human Evaluation */
+        get: operations["human_evaluation_api_evaluation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -167,6 +184,19 @@ export interface components {
             key: string;
             /** Name */
             name: string;
+        };
+        /** ClassificationMetrics */
+        ClassificationMetrics: {
+            /** Macro F1 */
+            macro_f1: number;
+            /** Accuracy */
+            accuracy: number;
+            /** Coverage */
+            coverage: number;
+            /** N */
+            n: number;
+            /** Macro F1 Ci95 */
+            macro_f1_ci95?: number[];
         };
         /** CoTech */
         CoTech: {
@@ -218,6 +248,31 @@ export interface components {
              * @description Когда последний раз запускался precompute
              */
             computed_at: string | null;
+        };
+        /** DetectionMetrics */
+        DetectionMetrics: {
+            /** Tp */
+            tp: number;
+            /** Fp */
+            fp: number;
+            /** Fn */
+            fn: number;
+            /** Support */
+            support: number;
+            /** Precision */
+            precision: number;
+            /** Recall */
+            recall: number;
+            /** F1 */
+            f1: number;
+        };
+        /** DictionaryEvaluation */
+        DictionaryEvaluation: {
+            /** N */
+            n: number;
+            micro: components["schemas"]["DetectionMetrics"];
+            /** Exact Match */
+            exact_match: number;
         };
         /** Domain */
         Domain: {
@@ -301,6 +356,37 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HumanEvaluation */
+        HumanEvaluation: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "available" | "not_computed";
+            /** Computed At */
+            computed_at?: string | null;
+            /** Annotation Kind */
+            annotation_kind?: string | null;
+            /**
+             * Reviewers
+             * @default 0
+             */
+            reviewers: number;
+            /** Progress */
+            progress?: {
+                [key: string]: components["schemas"]["ReviewProgress"];
+            };
+            /** Dictionary */
+            dictionary?: {
+                [key: string]: components["schemas"]["DictionaryEvaluation"];
+            };
+            /** Sentiment */
+            sentiment?: {
+                [key: string]: components["schemas"]["SentimentEvaluation"];
+            };
+            neighbors?: components["schemas"]["NeighborEvaluation"] | null;
+            production?: components["schemas"]["ProductionCalibration"] | null;
         };
         /** IrrBrief */
         IrrBrief: {
@@ -394,6 +480,46 @@ export interface components {
             /** Similarity */
             similarity: number;
         };
+        /** NeighborEvaluation */
+        NeighborEvaluation: {
+            /** Reviewed */
+            reviewed: number;
+            /** Judged */
+            judged: number;
+            /** Relevant */
+            relevant: number;
+            /** Irrelevant */
+            irrelevant: number;
+            /** Unknown */
+            unknown: number;
+            /** Queries */
+            queries: number;
+            /** Relevance On Judged */
+            relevance_on_judged: number | null;
+            /** Coverage */
+            coverage: number | null;
+        };
+        /** ProductionCalibration */
+        ProductionCalibration: {
+            /** Method */
+            method: string;
+            /** Whole Threshold */
+            whole_threshold: number;
+            /** Aspect Threshold */
+            aspect_threshold: number;
+        };
+        /** ReviewProgress */
+        ReviewProgress: {
+            /** Completed */
+            completed: number;
+            /** Total */
+            total: number;
+            /**
+             * Uncertain
+             * @default 0
+             */
+            uncertain: number;
+        };
         /**
          * Sentiment
          * @description Тон комментариев целиком (index, n, доли) и тон предложений о самой технологии (aspect).
@@ -432,6 +558,31 @@ export interface components {
             n: number;
             /** Reliable */
             reliable: boolean;
+        };
+        /** SentimentEvaluation */
+        SentimentEvaluation: {
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Classes */
+            classes: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /** Test Articles */
+            test_articles: number;
+            /** Vader Threshold */
+            vader_threshold: number;
+            /** Validation Macro F1 */
+            validation_macro_f1: {
+                [key: string]: number;
+            };
+            /** Test */
+            test: {
+                [key: string]: components["schemas"]["ClassificationMetrics"];
+            };
         };
         /** SentimentShares */
         SentimentShares: {
@@ -881,6 +1032,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    human_evaluation_api_evaluation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HumanEvaluation"];
                 };
             };
         };

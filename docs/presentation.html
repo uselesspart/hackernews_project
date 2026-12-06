@@ -40,14 +40,15 @@ nav{position:fixed;bottom:8px;right:12px;display:flex;gap:8px;opacity:.7}nav but
 <section><p class="eyebrow">Метод 1 · семантика</p><h2>Word2Vec учится на контекстах слов</h2>
 <div class="columns"><div><h3>Две модели skip-gram</h3><ul><li>92 683 заголовка</li><li>73 883 комментария</li><li>50 измерений, 20 эпох</li><li>seed 42, один worker</li></ul><p class="small">1 030 оценочных статей исключены из обучения.</p></div>
 <div class="card"><div class="metric">85 %</div><h3>диагностических пар в топ-10</h3><p>Словарь технологий: 93 / 102<br>MRR: 0,506 / 0,564</p><p class="small">Заголовки / комментарии.<br>Диагностика, не независимый human gold.</p></div></div>
-<p class="note">Косинусная близость — для соседей. t-SNE — для карты; глобальные расстояния на ней не интерпретируем.</p></section>
+<p class="note">Человеческая проверка: 50 релевантных из 91 определённой пары; 9 неясных. Только 10 технологий. t-SNE не сохраняет глобальные расстояния.</p></section>
 
-<section><p class="eyebrow">Метод 2 · тональность</p><h2>Общий тон и отношение к технологии<br>требуют разных оценок</h2>
-<table><thead><tr><th>Метод</th><th>Общий тон · macro-F1</th><th>Статус</th></tr></thead><tbody>
-<tr><td>VADER</td><td>0,603</td><td>Рабочий базовый метод</td></tr><tr><td>TF-IDF + LinearSVC</td><td>0,404</td><td>Эксперимент</td></tr>
-<tr><td>Word2Vec + bootstrap</td><td>0,475</td><td>После исправления отбора</td></tr></tbody></table>
-<p style="margin-top:24px">315 комментариев: 157 train / 78 validation / 80 test.<br>Разделение по статьям; параметры выбираются по validation.</p>
-<p class="note">Метки пока AI. Итоговое качество по людям не заявляем. Аспектный VADER предложений: F1 ≈ 0,339, покрытие 74 % на 50 тестовых метках.</p></section>
+<section><p class="eyebrow">Метод 2 · человеческая проверка</p><h2>VADER откалиброван по людям</h2>
+<table><thead><tr><th>Метод</th><th>Общий тон · F1</th><th>Аспект · F1</th></tr></thead><tbody>
+<tr><td>VADER, порог 0,5</td><td>0,413</td><td>0,204</td></tr>
+<tr><td>VADER, прежний порог 0,12</td><td>0,322</td><td>0,310</td></tr>
+<tr><td>TF-IDF + SVM / нейтральный</td><td>0,295 / 0,295</td><td>0,299 / 0,299</td></tr></tbody></table>
+<p style="margin-top:20px">145 подтверждённых комментариев: 72 train / 29 validation / 44 test.<br>Для аспекта: 43 test. Разделение по статьям; пороги выбраны по validation.</p>
+<p class="note">Один разметчик, частичная выборка. 95 % интервал F1 общего тона: 0,224–0,597. Аспектный метод не обошёл baseline; после просмотра test порог не меняли.</p></section>
 
 <section><p class="eyebrow">Метод 3 · вовлечённость</p><h2>NB2 учитывает разброс<br>числа комментариев</h2>
 <div class="columns"><div><ul><li>Среднее ≈ 10,3; дисперсия ≈ 2 282</li><li>43 оцениваемые технологии</li><li>8 вариантов проверки устойчивости</li><li>95 % интервалы и поправка BH</li></ul></div>
@@ -79,8 +80,8 @@ nav{position:fixed;bottom:8px;right:12px;display:flex;gap:8px;opacity:.7}nav but
 
 <section><p class="eyebrow">Результат и границы</p><h2>Работающая цепочка<br>«данные → ML → приложение»</h2>
 <div class="columns"><div><h3>Готово к показу</h3><ul><li>Обученные модели и сравнение методов</li><li>Поиск, сравнение, карта и прогноз</li><li>Вычисление Word2Vec на сервере</li><li>Локальный запуск и резервная копия</li></ul></div>
-<div><h3>Открытые ограничения</h3><ul><li>Незавершённый human gold</li><li>Короткая прогнозная история</li><li>Ошибки аспектной тональности</li><li>Смещение аудитории Hacker News</li></ul></div></div>
-<p class="note">Далее: завершить независимую разметку, разрешить расхождения и пересчитать качество.</p></section>
+<div><h3>Открытые ограничения</h3><ul><li>Частичная разметка одним человеком</li><li>Короткая прогнозная история</li><li>Ошибки аспектной тональности</li><li>Смещение аудитории Hacker News</li></ul></div></div>
+<p class="note">Словарь: micro-F1 = 0,800 на 400 контрольных заголовках. Демо готово; дальнейшая разметка расширит проверку.</p></section>
 </main><nav aria-label="Управление презентацией"><button id="prev" aria-label="Предыдущий слайд">←</button><button id="next" aria-label="Следующий слайд">→</button><button id="full">Полный экран</button></nav>
 <script>
 const stage=document.getElementById('stage'),slides=[...document.querySelectorAll('section')];let current=0;

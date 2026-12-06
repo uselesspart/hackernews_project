@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import sessionmaker
 
 from api.config import Settings
-from api.routers import forecast, meta, ml, techs
+from api.routers import evaluation, forecast, meta, ml, techs
 from api.static import SPAFiles
 from db.session import get_engine, upgrade_schema
 
@@ -37,6 +37,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(techs.router)
     app.include_router(forecast.router)
     app.include_router(ml.router)
+    app.include_router(evaluation.router)
     if static_dir := os.environ.get("HN_FRONTEND_DIR"):
         if not (Path(static_dir) / "index.html").is_file():
             raise ValueError("HN_FRONTEND_DIR must contain a built index.html")

@@ -1,7 +1,11 @@
 """Run the presentation locally: one process serves the API and built React application."""
 import argparse
+import json
 import os
 import sqlite3
+import threading
+import webbrowser
+from contextlib import closing
 from pathlib import Path
 
 from utils.cli import cli_main
@@ -12,7 +16,7 @@ def check_demo(db, frontend):
         raise ValueError(f'Database not found: {db}')
     if not (frontend / 'index.html').is_file():
         raise ValueError('Build the frontend first: cd frontend; npm run build')
-    with sqlite3.connect(f'file:{db.as_posix()}?mode=ro', uri=True) as conn:
+    with closing(sqlite3.connect(f'file:{db.as_posix()}?mode=ro', uri=True)) as conn:
         counts = {t: conn.execute(f'SELECT count(*) FROM {t}').fetchone()[0]
                   for t in ('story', 'comment', 'tech_metrics')}
         if not counts['story'] or not counts['tech_metrics']:
@@ -31,11 +35,24 @@ def main():
     parser.add_argument('--port', type=int, default=8000)
     parser.add_argument('--check', action='store_true', help='Validate the demo without starting a server')
     parser.add_argument('--context-model', type=Path, default=Path('artifacts/study/models/context.kv'))
+    parser.add_argument('--evaluation-report', type=Path, default=Path('artifacts/human_evaluation/summary.json'))
+    parser.add_argument('--open-browser', action='store_true', help='Open the app when this server is ready')
     args = parser.parse_args()
     db, frontend = args.db.resolve(), args.frontend.resolve()
     if not 1 <= args.port <= 65535:
         raise ValueError('port must be between 1 and 65535')
     counts = check_demo(db, frontend)
+    from analytics.embeddings.scripts.evaluate_tech import dictionary_version
+    from api.routers.evaluation import HumanEvaluation
+    report_path = args.evaluation_report.resolve()
+    report_data = json.loads(report_path.read_text(encoding='utf-8'))
+    report = HumanEvaluation.model_validate(report_data)
+    if report.status != 'available' or report_data.get('dictionary_sha256') != dictionary_version():
+        raise ValueError('A current human evaluation is required; run scripts.evaluate_human_snapshot first')
+    if not report.sentiment or not report.dictionary or not report.production:
+        raise ValueError('The human evaluation is incomplete')
+    print(f'Human evaluation: {report.computed_at}; reviewers={report.reviewers}; '
+          f'whole threshold={report.production.whole_threshold}', flush=True)
     model = args.context_model.resolve()
     if not model.is_file() and args.context_model == Path('artifacts/study/models/context.kv'):
         model = Path('artifacts/study/models/context.model').resolve()
@@ -50,8 +67,21 @@ def main():
     os.environ['HN_DB_URL'] = f'sqlite:///{db.as_posix()}'
     os.environ['HN_FRONTEND_DIR'] = str(frontend)
     os.environ['HN_CONTEXT_MODEL'] = str(model)
+    os.environ['HN_EVALUATION_REPORT'] = str(report_path)
     import uvicorn
-    uvicorn.run('api.main:create_app', factory=True, host='127.0.0.1', port=args.port, log_level='info')
+    server = uvicorn.Server(uvicorn.Config(
+        'api.main:create_app', factory=True, host='127.0.0.1', port=args.port, log_level='info'))
+    if args.open_browser:
+        def open_when_ready():
+            for _ in range(600):
+                if server.started:
+                    webbrowser.open(f'http://127.0.0.1:{args.port}')
+                    return
+                if server.should_exit:
+                    return
+                threading.Event().wait(0.1)
+        threading.Thread(target=open_when_ready, daemon=True).start()
+    server.run()
     return 0
 
 

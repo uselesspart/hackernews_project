@@ -5,6 +5,7 @@ from zipfile import ZipFile
 
 import pytest
 
+from analytics.embeddings.scripts.evaluate_tech import dictionary_version
 from scripts.pack_demo import pack_demo
 
 
@@ -20,10 +21,17 @@ def test_backup_has_consistent_database_checksums_and_no_annotations(tmp_path):
     (frontend / 'index.html').write_text('<html>demo</html>')
     (tmp_path / 'reviews.sqlite3').write_bytes(b'private-annotation-data')
     output = tmp_path / 'backup.zip'
-    pack_demo(db, model, frontend, output)
+    report = tmp_path / 'evaluation.json'
+    report.write_text(json.dumps({'status': 'available', 'dictionary_sha256': dictionary_version(),
+                                 'reviewer_name': 'PRIVATE NAME', 'raw_comments': ['PRIVATE TEXT']}))
+    pack_demo(db, model, frontend, output, evaluation=report)
     with ZipFile(output) as archive:
         manifest = json.loads(archive.read('manifest.json'))
         assert manifest['annotation_data_included'] is False
+        assert manifest['human_evaluation_included'] is True
+        aggregate = archive.read('artifacts/human_evaluation/summary.json')
+        assert b'PRIVATE' not in aggregate
+        assert json.loads(aggregate)['dictionary_sha256'] == dictionary_version()
         assert not any('review' in name for name in archive.namelist())
         for name, digest in manifest['files_sha256'].items():
             assert hashlib.sha256(archive.read(name)).hexdigest() == digest
