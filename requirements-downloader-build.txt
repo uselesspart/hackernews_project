@@ -1,0 +1,3 @@
+# Windows build environment only; not required to run the executable.
+-r requirements-ingest.txt
+pyinstaller==6.22.3
