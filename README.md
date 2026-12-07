@@ -1,11 +1,16 @@
 Сценарий защиты: [docs/DEFENSE.md](docs/DEFENSE.md). Слайды: [docs/presentation.html](docs/presentation.html).
 Сводная таблица экспериментов: [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).
 
-Локальная презентация: после `cd frontend; npm run build` вернитесь в корень и выполните
-`venv\Scripts\python.exe -m scripts.demo`. API и интерфейс работают на одном адресе
+Локальный запуск: после `cd frontend; npm run build` вернитесь в корень и выполните
+`venv\Scripts\python.exe main.py`. API и интерфейс работают на одном адресе
 `http://127.0.0.1:8000`; отдельный Node-сервер при показе не нужен.
-Проверка без запуска: `venv\Scripts\python.exe -m scripts.demo --check`.
+Проверка без запуска: `venv\Scripts\python.exe main.py --check`.
 В PowerShell сборку и запуск объединяет `scripts/demo.ps1 -Build`.
+
+Основная точка входа приложения — `main.py`. Она запускает API и собранный интерфейс.
+Модель Word2Vec загружается при первом запросе к `/api/ml/neighbors` и затем кешируется.
+В VS Code доступны профили `basic` (с открытием браузера), `breakpoints` (для пошагового
+выполнения запроса) и `forecast` (пересчёт Ridge без публикации результатов в БД).
 
 Актуальный статус, результаты экспериментов и оставшиеся задачи:
 [evaluation/PROGRESS-2026-11-23.md](evaluation/PROGRESS-2026-11-23.md).

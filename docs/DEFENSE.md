@@ -8,8 +8,8 @@
 
 В Windows можно дважды нажать `Run-Demo.cmd`: запустится сервер и откроется браузер.
 В Linux — `sh start-demo.sh` в готовом окружении. Для проверки перед защитой
-в корне проекта выполнить `venv\Scripts\python.exe -m scripts.demo --check`, затем
-`venv\Scripts\python.exe -m scripts.demo`. В Linux: `python -m scripts.demo` из активированного окружения.
+в корне проекта выполнить `venv\Scripts\python.exe main.py --check`, затем
+`venv\Scripts\python.exe main.py`. В Linux: `python main.py` из активированного окружения.
 Если сборку нужно обновить: `scripts/demo.ps1 -Build` в Windows; `cd frontend`, `npm ci`, `npm run build` в Linux.
 
 Открыть вкладки: презентация; `http://127.0.0.1:8000`; `/methodology`; `/compare?keys=rust,python`;
@@ -53,7 +53,7 @@
 
 `artifacts/final_demo/HN-Demo-2026-12-06.zip` содержит согласованную SQLite-базу, модель, готовый интерфейс, wheel кода, слайды и анонимные метрики,
 а `manifest.json` — SHA256 каждого файла. Wheel устанавливается в Python-окружение с зависимостями; это резервная копия без Python-runtime.
-Восстановление: распаковать архив в отдельную копию проекта с зависимостями и выполнить `python -m scripts.demo --check`.
+Восстановление: распаковать архив в отдельную копию проекта с зависимостями и выполнить `python main.py --check`.
 Скриншоты и запись: `artifacts/final_demo/` (скриншоты и запись).
 При проблеме с живым показом открыть запись и параллельно показать код серверного расчёта.
 

@@ -13,7 +13,7 @@ build-backend = "setuptools.build_meta"
 dependencies = {file = ["requirements.txt"]}
 
 [tool.setuptools]
-py-modules = ["hackernews_handler", "hackernews_retriever"]
+py-modules = ["main", "hackernews_handler", "hackernews_retriever"]
 
 [tool.setuptools.packages.find]
 include = ["analytics*", "api*", "db*", "scripts*", "utils*", "visualization*", "hackernews_handler*", "hackernews_retriever*"]

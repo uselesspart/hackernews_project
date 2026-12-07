@@ -29,6 +29,8 @@ def test_backup_has_consistent_database_checksums_and_no_annotations(tmp_path):
         manifest = json.loads(archive.read('manifest.json'))
         assert manifest['annotation_data_included'] is False
         assert manifest['human_evaluation_included'] is True
+        assert 'main.py' in archive.namelist()
+        assert b'python main.py --check' in archive.read('README.txt')
         aggregate = archive.read('artifacts/human_evaluation/summary.json')
         assert b'PRIVATE' not in aggregate
         assert json.loads(aggregate)['dictionary_sha256'] == dictionary_version()

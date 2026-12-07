@@ -58,7 +58,7 @@ def pack_demo(db, model, frontend, output, wheel=None, evaluation=None):
             (root / 'code').mkdir()
             shutil.copy2(wheel, root / 'code' / wheel.name)
         project = Path(__file__).resolve().parents[1]
-        for name in ('Run-Demo.cmd', 'start-demo.sh', 'docs/DEFENSE.md', 'docs/presentation.html'):
+        for name in ('main.py', 'Run-Demo.cmd', 'start-demo.sh', 'docs/DEFENSE.md', 'docs/presentation.html'):
             source = project / name
             if source.is_file():
                 destination = root / name
@@ -68,8 +68,8 @@ def pack_demo(db, model, frontend, output, wheel=None, evaluation=None):
             'Local Hacker News demo backup. Python 3.11+ and project dependencies are required.\n'
             'Extract into an empty directory. Activate a compatible Python environment, then run:\n'
             '  python -m pip install code/<wheel-file>.whl\n'
-            '  python -m scripts.demo --check\n'
-            '  python -m scripts.demo --open-browser\n'
+            '  python main.py --check\n'
+            '  python main.py --open-browser\n'
             'The first install may need Internet for dependencies; the demo itself works offline.\n'
             'Slides: docs/presentation.html. Defense scenario: docs/DEFENSE.md.\n'
             'Only anonymous human-evaluation aggregates are included; annotations stay private.\n', encoding='utf-8')
