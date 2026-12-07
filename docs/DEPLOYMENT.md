@@ -1,8 +1,9 @@
 # Работающая установка
 
-Адрес: http://45.144.175.10 (HTTP по согласованию).
+Адрес: https://hn-tracker.duckdns.org. Домен DuckDNS направлен на `45.144.175.10`.
+HTTP-запросы к домену перенаправляются на HTTPS. Прямой доступ по IP сохранён: http://45.144.175.10.
 
-Nginx слушает порт 80 и проксирует запросы в FastAPI на `127.0.0.1:8000`.
+Nginx принимает HTTP на порту 80 и HTTPS на порту 443, проксируя запросы в FastAPI на `127.0.0.1:8000`.
 Приложение работает от отдельного пользователя `hnanalytics`, один worker, ограничение памяти 512 МБ.
 Обе службы включены в автозапуск. Текущий релиз: `/opt/hackernews/releases/20261206-01`.
 Ссылка на него: `/opt/hackernews/current`.
@@ -36,4 +37,28 @@ Word2Vec выполняет расчёт при запросе. Человече
 Пакет установки и результаты проверок находятся в `artifacts/deployment-2026-12-06/`.
 Пароль SSH, приватный ключ и исходные ответы разметчика на сервер приложения не копировались.
 
-Для HTTPS нужно заполнить домен и email в локальном `.env`, направить DNS на сервер и настроить TLS в reverse proxy.
+## Домен и HTTPS
+
+Подключён `hn-tracker.duckdns.org`; в локальном `.env` записан `DEPLOY_DOMAIN`.
+Сертификат Let's Encrypt выпущен через HTTP-01 и webroot `/var/www/hn-acme`.
+Конфигурация домена: `/etc/nginx/sites-available/hnanalytics-domain`.
+Сертификат: `/etc/letsencrypt/live/hn-tracker.duckdns.org/fullchain.pem`.
+Закрытый ключ остаётся на сервере и в артефакты не копируется.
+
+Certbot установлен отдельно от приложения: `/opt/hackernews/certbot`.
+Таймер `hnanalytics-certbot-renew.timer` проверяет продление дважды в сутки
+со случайной задержкой. После успешного продления выполняются `nginx -t` и reload nginx.
+Пробное продление `certbot renew --dry-run` проверено.
+
+```bash
+sudo systemctl status hnanalytics-certbot-renew.timer --no-pager
+sudo systemctl list-timers hnanalytics-certbot-renew.timer --no-pager
+sudo /opt/hackernews/certbot/bin/certbot certificates
+sudo /opt/hackernews/certbot/bin/certbot renew --dry-run --no-random-sleep-on-renew
+sudo journalctl -u hnanalytics-certbot-renew.service -n 50 --no-pager
+```
+
+Проверены HTTPS и HTTP-редирект, главная страница и вычисление соседей Word2Vec
+на настольном и мобильном экранах. Результаты и публичная конфигурация сохранены
+в `artifacts/deployment-domain-2026-12-07/`.
+Резервная копия исходного HTTP-vhost: `/opt/hackernews/rollback/https-before-20261207/`.

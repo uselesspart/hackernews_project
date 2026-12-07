@@ -103,8 +103,7 @@ function Footer() {
   return (
     <footer className={styles.footer}>
       <div className={styles.footerInner}>
-        <p><Link to="/methodology">Методология и ML</Link>{" · "}
-          <a href="https://github.com/uselesspart/hackernews_project">Код проекта</a></p>
+        <p><Link to="/methodology">Методология и ML</Link></p>
         {meta?.period_start && meta.period_end && (
           <p>
             {endSentence(

@@ -66,6 +66,5 @@ export function MethodologyPage() {
         <p>Употреблений в обучении: {result.neighbors.map((n) => `${n.name}: ${n.occurrences ?? "неизвестно"}`).join("; ")}.
           Порог 30 — предупреждение об объёме, а не проверка качества.</p></>}
     </div>
-    <p><a href="https://github.com/uselesspart/hackernews_project">Репозиторий проекта</a></p>
   </article>;
 }
