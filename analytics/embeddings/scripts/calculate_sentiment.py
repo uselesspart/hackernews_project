@@ -7,10 +7,9 @@ import sys
 from collections import defaultdict
 
 import numpy as np
-from gensim.models import Word2Vec
-from sklearn.linear_model import LogisticRegression
 from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
 
+from analytics.sentiment_summary import compute_corpus_summary, label_from_score
 from utils.cli import cli_main
 from utils.io import read_nonempty_lines
 from utils.vectors import cosine
@@ -156,13 +155,6 @@ def aspect_sentiment_score(text, model_comments, polarity_lex, keyword=None, p=2
         return 0.0
     return score / (weight_sum + 1e-9)
 
-def label_from_score(s, thr=0.12):
-    if s > thr:
-        return 1
-    if s < -thr:
-        return -1
-    return 0
-
 def vader_aspect_score(text, keyword, vader, window=12):
     if vader is None:
         return None
@@ -228,6 +220,8 @@ def bootstrap_classifier(texts, model_titles, model_comments, polarity_lex, keyw
         print("Слишком мало уверенных псевдометок для bootstrap; используется lexicon", file=sys.stderr)
         return None
 
+    from sklearn.linear_model import LogisticRegression
+
     clf = LogisticRegression(max_iter=1000, class_weight="balanced")
     clf.fit(X, y)
     return clf
@@ -235,51 +229,6 @@ def bootstrap_classifier(texts, model_titles, model_comments, polarity_lex, keyw
 def predict_with_classifier(clf, texts, model_titles, model_comments):
     X = np.vstack([combined_doc_vec(t, model_titles, model_comments) for t in texts])
     return clf.predict(X), clf.predict_proba(X)
-
-def compute_corpus_summary(rows, mode, thr=0.12):
-    labels = np.array([r[1] for r in rows], dtype=float)
-    total = len(labels)
-    pos = int((labels == 1).sum())
-    neg = int((labels == -1).sum())
-    neu = int((labels == 0).sum())
-
-    summary = {
-        "n_total": total,
-        "n_pos": pos,
-        "n_neg": neg,
-        "n_neu": neu,
-        "pos_share": round(pos / total, 6),
-        "neg_share": round(neg / total, 6),
-        "neu_share": round(neu / total, 6),
-        "polarity_ratio": round((pos - neg) / max(pos + neg, 1), 6),
-        "mean_label": round(float(labels.mean()), 6),
-    }
-
-    col = np.array([r[2] for r in rows], dtype=float)
-
-    if mode in ("lexicon", "vader"):
-        scores = col
-        summary.update({
-            "mean_score": round(float(scores.mean()), 6),
-            "median_score": round(float(np.median(scores)), 6),
-            "std_score": round(float(scores.std(ddof=0)), 6),
-            "mean_abs_score": round(float(np.mean(np.abs(scores))), 6),
-            "p25_score": round(float(np.percentile(scores, 25)), 6),
-            "p75_score": round(float(np.percentile(scores, 75)), 6),
-            "strong_fraction": round(float((np.abs(scores) >= thr).mean()), 6),
-        })
-        summary["sentiment_index"] = summary["mean_score"]
-    else:
-        conf = col
-        summary.update({
-            "avg_confidence": round(float(conf.mean()), 6),
-            "median_confidence": round(float(np.median(conf)), 6),
-            "p25_confidence": round(float(np.percentile(conf, 25)), 6),
-            "p75_confidence": round(float(np.percentile(conf, 75)), 6),
-        })
-        summary["sentiment_index"] = summary["mean_label"]
-
-    return summary
 
 def labeled_rows(comments, scores, auto_thr, auto_percent, threshold):
     """(idx, label, score, text) по оценкам; при auto_thr порог — процентиль |score|."""
@@ -291,7 +240,7 @@ def labeled_rows(comments, scores, auto_thr, auto_percent, threshold):
 def process_single_file(file_path, model_titles, model_comments, polarity_lex, vader, mode, keyword,
                         auto_thr, auto_percent, threshold, p, neg_window, top_percent):
     comments = read_nonempty_lines(file_path, errors="replace")
-    attention = AspectAttention(model_comments, keyword, p)
+    attention = AspectAttention(model_comments, keyword, p) if mode != "vader" else None
 
     def lexicon_scores():
         return [aspect_sentiment_score(t, model_comments, polarity_lex, neg_window=neg_window, attention=attention)
@@ -397,13 +346,16 @@ def main():
     else:
         raise ValueError("Необходимо указать --input или --dir")
 
-    model_titles = Word2Vec.load(args.titles_kv).wv
-    model_comments = Word2Vec.load(args.comments_kv).wv
-
     vader = SentimentIntensityAnalyzer() if args.use_vader or args.mode == "vader" else None
-    polarity_lex = expand_lexicon(SEED_POS, SEED_NEG, model_comments, topn=100, sim_thr=0.62)
-    if vader is not None:
-        polarity_lex = merge_lexicons(polarity_lex, vader.lexicon)
+    model_titles = model_comments = polarity_lex = None
+    if args.mode != "vader":
+        from gensim.models import Word2Vec
+
+        model_titles = Word2Vec.load(args.titles_kv).wv
+        model_comments = Word2Vec.load(args.comments_kv).wv
+        polarity_lex = expand_lexicon(SEED_POS, SEED_NEG, model_comments, topn=100, sim_thr=0.62)
+        if vader is not None:
+            polarity_lex = merge_lexicons(polarity_lex, vader.lexicon)
 
     summaries = []
     for fp in files:

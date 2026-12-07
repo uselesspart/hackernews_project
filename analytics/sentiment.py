@@ -12,7 +12,7 @@ from bisect import bisect_right
 from dataclasses import dataclass, field
 from re import Pattern
 
-from analytics.embeddings.scripts.calculate_sentiment import compute_corpus_summary, label_from_score
+from analytics.sentiment_summary import compute_corpus_summary, label_from_score
 from utils.clean_text import clean_text
 
 EXAMPLE_MAX_CHARS = 600

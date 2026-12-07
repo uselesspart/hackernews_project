@@ -5,14 +5,14 @@ from pathlib import Path
 _en_nlp = None
 _en_nlp_error: Exception | None = None
 
-try:
-    import spacy
-    _en_nlp = spacy.load("en_core_web_sm", exclude=["parser", "ner"])
-except Exception as e:  # импорт модуля не должен падать: лемматизация нужна не всем скриптам
-    _en_nlp_error = e
-
-
 def _require_nlp():
+    global _en_nlp, _en_nlp_error
+    if _en_nlp is None and _en_nlp_error is None:
+        try:
+            import spacy
+            _en_nlp = spacy.load("en_core_web_sm", exclude=["parser", "ner"])
+        except Exception as exc:
+            _en_nlp_error = exc
     """spaCy-пайплайн или понятная ошибка — вместо тихого отказа от лемматизации."""
     if _en_nlp is None:
         raise RuntimeError(

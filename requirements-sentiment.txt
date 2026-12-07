@@ -1,0 +1,3 @@
+# VADER and comment profiles with --no-lemmatize; no embedding training packages.
+-r requirements-ingest.txt
+vaderSentiment==3.3.2

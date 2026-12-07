@@ -10,9 +10,8 @@ import argparse
 from collections import Counter
 from datetime import UTC, datetime
 from math import isfinite
+from typing import TYPE_CHECKING
 
-import pandas as pd
-from gensim.models import Word2Vec
 from sqlalchemy import delete, func, insert, select
 from sqlalchemy.orm import Session
 from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
@@ -20,9 +19,6 @@ from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
 from analytics.catalog import tech_info
 from analytics.embeddings.inference import load_vectors
 from analytics.embeddings.patterns import COMPILED_PATTERNS
-from analytics.embeddings.projection import embed_2d
-from analytics.embeddings.scripts.calculate_irr import compute_irr
-from analytics.embeddings.w2v_quality import format_report, quality_report, tech_similarity
 from analytics.sentiment import CommentParts, TechSentiment, mention_text, split_comment
 from db import session_scope
 from db.models import SentimentExample, Story, Tech, TechMetrics, TechNeighbor, TechWord, story_tech
@@ -34,6 +30,9 @@ from utils.words import content_words
 
 # Комментарии обрабатываются пачками: новые слова пачки уходят в spaCy одним вызовом
 CHUNK_SIZE = 5000
+
+if TYPE_CHECKING:
+    from gensim.models import Word2Vec
 
 
 def story_stats(session: Session) -> dict[int, dict]:
@@ -112,6 +111,11 @@ def neighbors_and_map(kv, keys: list[str], n_neighbors: int):
     Соседи по косинусной близости и 2D-координаты t-SNE для технологий, которые есть в словаре модели.
     Возвращает ({key: [(neighbor_key, sim), ...]}, {key: (x, y)}).
     """
+    import pandas as pd
+
+    from analytics.embeddings.projection import embed_2d
+    from analytics.embeddings.w2v_quality import tech_similarity
+
     present, sim = tech_similarity(kv, keys)
     if len(present) < 2:
         return {}, {}
@@ -134,9 +138,13 @@ def _finite(value) -> float | None:
     return value if isfinite(value) else None
 
 
-def irr_by_tech(session: Session, w2v: Word2Vec | None = None, family: str = "negbin",
+def irr_by_tech(session: Session, w2v: "Word2Vec | None" = None, family: str = "negbin",
                 min_stories: int = 30) -> dict[str, dict]:
     """IRR по всем живым статьям (базовая категория — статьи без отслеживаемых технологий)."""
+    import pandas as pd
+
+    from analytics.embeddings.scripts.calculate_irr import compute_irr
+
     rows = session.execute(
         select(Story.title, Story.descendants, Story.url)
         .where(is_alive(Story), Story.title.isnot(None), Story.descendants.isnot(None), Story.descendants >= 0)
@@ -198,6 +206,8 @@ def precompute(session: Session, *, context_model: str | None = None, titles_mod
 
     neighbors, coords = {}, {}
     if context_model:
+        from analytics.embeddings.w2v_quality import format_report, quality_report
+
         print("Соседи и карта по модели контекста...")
         kv = load_vectors(context_model)
         report = quality_report(kv, list(techs))
@@ -211,7 +221,13 @@ def precompute(session: Session, *, context_model: str | None = None, titles_mod
     irr = {}
     if not skip_irr:
         print("IRR по всем статьям...")
-        model = Word2Vec.load(titles_model) if titles_model else None
+        model = None
+        if titles_model:
+            from gensim.models import Word2Vec
+
+            from analytics.embeddings.w2v_quality import quality_report
+
+            model = Word2Vec.load(titles_model)
         if model is not None and quality_report(model.wv, list(techs))["degenerate"]:
             print("Вырожденная модель заголовков: IRR считается без эмбеддингов")
             model = None

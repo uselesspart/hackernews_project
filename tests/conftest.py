@@ -13,11 +13,15 @@ from hackernews_handler import HNHandler
 
 def _spacy_available() -> bool:
     from utils import lemmatize
-    return lemmatize._en_nlp is not None
+    try:
+        lemmatize._require_nlp()
+    except RuntimeError:
+        return False
+    return True
 
 
 def pytest_collection_modifyitems(config, items):
-    if _spacy_available():
+    if not any("spacy" in item.keywords for item in items) or _spacy_available():
         return
     from utils import lemmatize
     skip = pytest.mark.skip(reason=f"spaCy en_core_web_sm не загружается: {lemmatize._en_nlp_error!r}")
