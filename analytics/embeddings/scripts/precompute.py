@@ -19,13 +19,13 @@ from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
 from analytics.catalog import tech_info
 from analytics.embeddings.inference import load_vectors
 from analytics.embeddings.patterns import COMPILED_PATTERNS
-from analytics.sentiment import CommentParts, TechSentiment, mention_text, split_comment
+from analytics.sentiment import TechSentiment
+from analytics.sentiment_cache import CommentProcessor
 from db import session_scope
 from db.models import SentimentExample, Story, Tech, TechMetrics, TechNeighbor, TechWord, story_tech
 from db.queries import is_alive, iter_tech_thread_comments, story_tech_keys
 from utils.cli import cli_main
 from utils.groups import normalize_token
-from utils.lemmatize import tokenize_and_lemmatize_many
 from utils.words import content_words
 
 # Комментарии обрабатываются пачками: новые слова пачки уходят в spaCy одним вызовом
@@ -66,29 +66,25 @@ def comment_profiles(session: Session, keys: list[str], *, threshold: float, n_e
     """
     story_keys = story_tech_keys(session)
     vader = SentimentIntensityAnalyzer()
+    processor = CommentProcessor(session, vader, lemmatize_en=lemmatize)
     sentiments = {key: TechSentiment(n_examples, threshold, aspect_threshold=aspect_threshold) for key in keys}
     words = {key: Counter() for key in keys}
     stops = {key: stop_words_for(key) for key in keys}
 
-    def process(chunk: list[tuple[int, CommentParts, list[str]]]) -> None:
-        lemmas = tokenize_and_lemmatize_many([parts.prose for _, parts, _ in chunk], lemmatize_en=lemmatize)
-        for (cid, parts, tech_keys), tokens in zip(chunk, lemmas, strict=True):
-            whole = vader.polarity_scores(parts.prose)["compound"]
+    def process(chunk: list[tuple[int, str, list[str]]]) -> None:
+        for cid, parts, tokens, whole, aspects, tech_keys in processor.process(chunk):
             content = content_words(" ".join(tokens))
             for key in tech_keys:
                 pattern = COMPILED_PATTERNS.get(key)
-                mention = mention_text(parts, pattern) if pattern else None
-                aspect = vader.polarity_scores(mention)["compound"] if mention else None
-                sentiments[key].add(cid, parts, whole, aspect, pattern)
+                sentiments[key].add(cid, parts, whole, aspects[key], pattern)
                 words[key].update(w for w in content if w not in stops[key])
 
     chunk, done = [], 0
     for cid, raw, story_id in iter_tech_thread_comments(session):
         tech_keys = [k for k in story_keys.get(story_id, ()) if k in sentiments]
-        parts = split_comment(raw)
-        if not tech_keys or not parts.prose:
+        if not tech_keys:
             continue
-        chunk.append((cid, parts, tech_keys))
+        chunk.append((cid, raw, tech_keys))
         if len(chunk) >= CHUNK_SIZE:
             process(chunk)
             done += len(chunk)
@@ -138,12 +134,17 @@ def _finite(value) -> float | None:
     return value if isfinite(value) else None
 
 
+def compute_irr(*args, **kwargs):
+    """Keep the fitting hook available without importing the training stack."""
+    from analytics.embeddings.scripts.calculate_irr import compute_irr as fit
+
+    return fit(*args, **kwargs)
+
+
 def irr_by_tech(session: Session, w2v: "Word2Vec | None" = None, family: str = "negbin",
                 min_stories: int = 30) -> dict[str, dict]:
     """IRR по всем живым статьям (базовая категория — статьи без отслеживаемых технологий)."""
     import pandas as pd
-
-    from analytics.embeddings.scripts.calculate_irr import compute_irr
 
     rows = session.execute(
         select(Story.title, Story.descendants, Story.url)

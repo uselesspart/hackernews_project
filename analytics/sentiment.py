@@ -12,7 +12,7 @@ from bisect import bisect_right
 from dataclasses import dataclass, field
 from re import Pattern
 
-from analytics.sentiment_summary import compute_corpus_summary, label_from_score
+from analytics.sentiment_summary import label_from_score
 from utils.clean_text import clean_text
 
 EXAMPLE_MAX_CHARS = 600
@@ -109,15 +109,47 @@ class _TopK:
 
 
 @dataclass
+class ScoreTotals:
+    """Constant-space serving statistics; offline distributions have a separate API."""
+    threshold: float
+    count: int = 0
+    total: float = 0.0
+    positive: int = 0
+    negative: int = 0
+
+    def __len__(self):
+        return self.count
+
+    def add(self, score: float) -> None:
+        self.count += 1
+        self.total += score
+        sign = label_from_score(score, self.threshold)
+        self.positive += sign == 1
+        self.negative += sign == -1
+
+    def summary(self) -> dict | None:
+        if not self.count:
+            return None
+        neutral = self.count - self.positive - self.negative
+        return {'n_total': self.count, 'n_pos': self.positive, 'n_neg': self.negative,
+                'n_neu': neutral, 'sentiment_index': round(self.total / self.count, 6),
+                'pos_share': round(self.positive / self.count, 6),
+                'neg_share': round(self.negative / self.count, 6),
+                'neu_share': round(neutral / self.count, 6)}
+
+
+@dataclass
 class TechSentiment:
     """Накопитель тональности одной технологии: весь комментарий и аспект (предложения с упоминанием)."""
     n_examples: int
     threshold: float
-    whole: list[float] = field(default_factory=list)
-    aspect: list[float] = field(default_factory=list)
+    whole: ScoreTotals = field(init=False)
+    aspect: ScoreTotals = field(init=False)
     aspect_threshold: float | None = None
 
     def __post_init__(self):
+        self.whole = ScoreTotals(self.threshold)
+        self.aspect = ScoreTotals(self.aspect_threshold if self.aspect_threshold is not None else self.threshold)
         k = self.n_examples
         # До k общих примеров могут совпасть с аспектными противоположного знака.
         # Запас позволяет после удаления совпадений всё равно показать k других реплик.
@@ -126,9 +158,9 @@ class TechSentiment:
 
     def add(self, comment_id: int, parts: CommentParts, whole_score: float,
             aspect_score: float | None, pattern: Pattern | None) -> None:
-        self.whole.append(whole_score)
+        self.whole.add(whole_score)
         if aspect_score is not None:
-            self.aspect.append(aspect_score)
+            self.aspect.add(aspect_score)
         # Примеры — только комментарии без цитат и кода: цитата показывала бы чужие слова
         if parts.has_quote or parts.has_code or self.n_examples == 0:
             return
@@ -144,11 +176,7 @@ class TechSentiment:
 
     def summary(self, scope: str) -> dict | None:
         scores = self.whole if scope == "whole" else self.aspect
-        if not scores:
-            return None
-        threshold = self.aspect_threshold if scope == "aspect" and self.aspect_threshold is not None else self.threshold
-        rows = [(i, label_from_score(s, threshold), s, "") for i, s in enumerate(scores)]
-        return compute_corpus_summary(rows, mode="vader", thr=threshold)
+        return scores.summary()
 
     def examples(self) -> list[dict]:
         """

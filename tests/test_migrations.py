@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, inspect, select, text
 
 pytest.importorskip('alembic')
 from alembic import command
@@ -23,7 +23,7 @@ def test_fresh_migration_and_repeat(tmp_path):
     migrate(engine)
     assert 'tech_forecast' in inspect(engine).get_table_names()
     with engine.connect() as connection:
-        assert connection.scalar(text('select version_num from alembic_version')) == '20261205_baseline'
+        assert connection.scalar(text('select version_num from alembic_version')) == '20261207_sentiment_cache'
     engine.dispose()
 
 
@@ -41,8 +41,29 @@ def test_legacy_migration_preserves_data(tmp_path):
     engine.dispose()
 
 
+def test_adopt_compatibility_schema_with_cache_data(tmp_path):
+    from sqlalchemy.orm import Session
+
+    from db.models import Comment, CommentTokenCache
+    from db.session import upgrade_schema
+
+    engine = create_engine(f'sqlite:///{tmp_path / "compatibility.db"}')
+    upgrade_schema(engine)
+    with Session(engine) as session:
+        session.add(Comment(id=1, parent=99, text='Rust is nice'))
+        session.flush()
+        session.add(CommentTokenCache(comment_id=1, prose_sha256='a' * 64,
+                                      token_version='b' * 64, tokens=['rust', 'nice']))
+        session.commit()
+    migrate(engine)
+    migrate(engine)
+    with Session(engine) as session:
+        assert session.get(CommentTokenCache, 1).tokens == ['rust', 'nice']
+    engine.dispose()
+
+
 @pytest.mark.skipif(not os.environ.get('HN_TEST_POSTGRES_URL'), reason='No isolated PostgreSQL test service')
-def test_postgres_migration_and_ingestion_roundtrip(items_file):
+def test_postgres_migration_and_ingestion_roundtrip(items_file, monkeypatch, tmp_path):
     from sqlalchemy.orm import Session
 
     from db.models import Tech
@@ -53,6 +74,26 @@ def test_postgres_migration_and_ingestion_roundtrip(items_file):
     handler = HNHandler(engine)
     assert handler.ingest_from_path(items_file)['stories'] == 4
     assert handler.ingest_from_path(items_file)['stories'] == 4
+    from analytics.embeddings.scripts import precompute as pc
+    from analytics.embeddings.scripts.classify_tech import classify_stories
+    from db.models import Comment, Story, TechMetrics
+    from tests.conftest import write_jsonl
+
+    handler.ingest_from_path(write_jsonl(tmp_path / 'patches.jsonl', [
+        {'id': 1, 'type': 'story', 'deleted': True},
+        {'id': 10, 'type': 'comment', 'deleted': True}]))
+    with Session(engine) as session:
+        assert session.get(Story, 1).title == 'Why C++ is great'
+        assert session.get(Story, 1).deleted
+        assert session.get(Comment, 10).parent == 1
+    handler.ingest_from_path(items_file)
+    monkeypatch.setattr(pc, 'CHUNK_SIZE', 2)
+    with Session(engine) as session:
+        classify_stories(session)
+        first = pc.precompute(session, lemmatize=False, skip_irr=True)
+        second = pc.precompute(session, lemmatize=False, skip_irr=True)
+        assert first == second
+        assert session.scalar(select(TechMetrics.sentiment_n).join(Tech).where(Tech.name == 'cpp')) == 3
     with Session(engine) as session:
         row = Tech(name='migration-smoke')
         session.add(row)
