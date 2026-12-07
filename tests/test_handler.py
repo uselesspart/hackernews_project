@@ -47,10 +47,17 @@ def test_story_row_defaults(handler):
     assert row["dead"] is True and row["deleted"] is False
 
 
-def test_comment_row_unescapes_html(handler):
+def test_comment_row_preserves_source_html(handler):
     row = handler._comment_row({"id": 7, "type": "comment", "parent": 1, "text": "it&#x27;s &gt; 1"})
-    assert row["text"] == "it's > 1"
+    assert row["text"] == "it&#x27;s &gt; 1"
     assert handler._comment_row({"id": 7, "type": "story"}) is None
+
+
+def test_escaped_code_survives_ingestion_and_sentiment_cleaning(handler):
+    from analytics.sentiment import split_comment
+    raw = '<p>Use &lt;code&gt; and a &lt; b &gt; c.</p>'
+    row = handler._comment_row({'id': 8, 'type': 'comment', 'parent': 1, 'text': raw})
+    assert split_comment(row['text']).prose == 'Use <code> and a < b > c.'
 
 
 def test_comment_row_deleted_has_no_text(handler):

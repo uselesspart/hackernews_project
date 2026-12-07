@@ -1,0 +1,17 @@
+.section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 32px 0; border-top: 1px solid var(--border-strong); border-bottom: 1px solid var(--border-strong); }
+.section > p, .block > p { max-width: 75ch; color: var(--text-secondary); }
+.block { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 24px; border-top: 1px solid var(--border); }
+.block h3 { font-weight: 500; }
+.tableWrap { max-width: 100%; overflow-x: auto; border: 1px solid var(--border); background: var(--surface); }
+.tableWrap table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tableWrap caption { text-align: left; padding: 16px 20px; color: var(--text-secondary); font-size: 13px; }
+.tableWrap th, .tableWrap td { text-align: left; padding: 16px 20px; border-top: 1px solid var(--border); }
+.tableWrap th { font-weight: 500; }
+.tableWrap td { font-variant-numeric: tabular-nums; }
+.tableWrap thead { background: var(--surface-sunken); }
+.metrics { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.metrics > div { padding: 20px 16px; }
+.metrics dt { font-size: 13px; color: var(--text-secondary); }
+.metrics dd { margin: 8px 0 0; font-size: 28px; line-height: 1.2; }
+.foot { font-size: 13px; }
+@media (max-width: 600px) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tableWrap th, .tableWrap td { padding: 12px; } .tableWrap table { font-size: 13px; } }

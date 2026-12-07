@@ -1,0 +1,44 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "basic",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/main.py",
+      "python": "${command:python.interpreterPath}",
+      "args": ["--port", "8000", "--open-browser"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "envFile": "${workspaceFolder}/.vscode/debug.env",
+      "env": {"PYTHONUTF8": "1"},
+      "justMyCode": true
+    },
+    {
+      "name": "breakpoints",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/main.py",
+      "python": "${command:python.interpreterPath}",
+      "args": ["--port", "8000"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "envFile": "${workspaceFolder}/.vscode/debug.env",
+      "env": {"PYTHONUTF8": "1"},
+      "justMyCode": true
+    },
+    {
+      "name": "forecast",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "scripts.forecast",
+      "python": "${command:python.interpreterPath}",
+      "args": ["--db", "sqlite:///artifacts/study/hn.db", "--output-dir", "artifacts/debug_forecast"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "envFile": "${workspaceFolder}/.vscode/debug.env",
+      "env": {"PYTHONUTF8": "1"},
+      "justMyCode": true
+    }
+  ]
+}

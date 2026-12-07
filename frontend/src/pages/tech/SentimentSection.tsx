@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 import type { CommentExample, SentimentShares, TechProfile } from "../../api/types";
 import { SentimentBar } from "../../components/charts";
@@ -31,6 +32,8 @@ export function SentimentSection({ profile }: { profile: TechProfile }) {
         ) : undefined
       }
     >
+      <Note>Автоматическая оценка VADER может ошибаться, особенно в отношении к конкретной технологии.
+        <Link to="/methodology#human-evaluation"> Результаты человеческой проверки</Link>.</Note>
       {s.n === 0 ? (
         <Note>К статьям о {name} в выборке нет комментариев, поэтому тон оценить нельзя.</Note>
       ) : (

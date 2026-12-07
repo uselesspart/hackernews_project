@@ -8,6 +8,7 @@
 """
 import heapq
 import re
+from bisect import bisect_right
 from dataclasses import dataclass, field
 from re import Pattern
 
@@ -36,7 +37,10 @@ class CommentParts:
 
 
 def split_comment(raw: str | None) -> CommentParts:
-    """Абзацы прозы без цитат и блоков кода. Текст в БД уже раскодирован (ingest), теги — как в HN."""
+    """Проза без цитат и блоков кода; HTML entities decode only after removing real tags.
+
+    Older databases contain predecoded text; both representations are accepted.
+    """
     if not raw:
         return CommentParts((), False, False)
     without_code, n_code = _PRE.subn("<p>", raw)
@@ -53,6 +57,22 @@ def mention_text(parts: CommentParts, pattern: Pattern) -> str | None:
     """Предложения с упоминанием технологии одной строкой; None — технология не упомянута."""
     found = [s for p in parts.paragraphs if pattern.search(p) for s in sentences(p) if pattern.search(s)]
     return " ".join(found) if found else None
+
+
+def mention_window_score(parts: CommentParts, pattern: Pattern | None, vader, window: int = 12) -> float:
+    """VADER near actual dictionary matches, including aliases; absent target means abstention."""
+    if pattern is None:
+        return float('nan')
+    text = parts.prose
+    tokens = list(re.finditer(r'\S+', text))
+    ends = [token.end() for token in tokens]
+    scores = []
+    for match in pattern.finditer(text):
+        left = max(0, bisect_right(ends, match.start()) - window)
+        right = min(len(tokens) - 1, bisect_right(ends, match.end() - 1) + window)
+        if tokens:
+            scores.append(vader.polarity_scores(text[tokens[left].start():tokens[right].end()])['compound'])
+    return sum(scores) / len(scores) if scores else float('nan')
 
 
 def excerpt(text: str, pattern: Pattern | None = None, max_chars: int = EXAMPLE_MAX_CHARS) -> str:
@@ -95,10 +115,14 @@ class TechSentiment:
     threshold: float
     whole: list[float] = field(default_factory=list)
     aspect: list[float] = field(default_factory=list)
+    aspect_threshold: float | None = None
 
     def __post_init__(self):
         k = self.n_examples
-        self._examples = {(scope, sign): _TopK(k) for scope in ("aspect", "whole") for sign in (1, -1)}
+        # До k общих примеров могут совпасть с аспектными противоположного знака.
+        # Запас позволяет после удаления совпадений всё равно показать k других реплик.
+        self._examples = {(scope, sign): _TopK(k if scope == "aspect" else 2 * k)
+                          for scope in ("aspect", "whole") for sign in (1, -1)}
 
     def add(self, comment_id: int, parts: CommentParts, whole_score: float,
             aspect_score: float | None, pattern: Pattern | None) -> None:
@@ -111,7 +135,9 @@ class TechSentiment:
         for scope, score in (("whole", whole_score), ("aspect", aspect_score)):
             if score is None:
                 continue
-            sign = label_from_score(score, self.threshold)
+            threshold = (self.aspect_threshold
+                         if scope == "aspect" and self.aspect_threshold is not None else self.threshold)
+            sign = label_from_score(score, threshold)
             if sign:
                 text = excerpt(parts.prose, pattern if scope == "aspect" else None)
                 self._examples[(scope, sign)].push(score * sign, comment_id, text)
@@ -120,19 +146,26 @@ class TechSentiment:
         scores = self.whole if scope == "whole" else self.aspect
         if not scores:
             return None
-        rows = [(i, label_from_score(s, self.threshold), s, "") for i, s in enumerate(scores)]
-        return compute_corpus_summary(rows, mode="vader", thr=self.threshold)
+        threshold = self.aspect_threshold if scope == "aspect" and self.aspect_threshold is not None else self.threshold
+        rows = [(i, label_from_score(s, threshold), s, "") for i, s in enumerate(scores)]
+        return compute_corpus_summary(rows, mode="vader", thr=threshold)
 
     def examples(self) -> list[dict]:
         """
         По каждому знаку — примеры из реплик с упоминанием технологии, а если таких нет —
         из комментариев целиком. mentions говорит фронтенду, о чём подпись: «о Rust» или «в обсуждениях».
+        Комментарий показывается один раз: аспектная оценка имеет приоритет, даже если общий тон противоположен.
         """
+        aspect = {sign: self._examples[("aspect", sign)].items() for sign in (1, -1)}
+        aspect_ids = {cid for items in aspect.values() for cid, _, _ in items}
         out = []
         for sign in (1, -1):
-            scope = "aspect" if self._examples[("aspect", sign)].items() else "whole"
+            mentions = bool(aspect[sign])
+            items = aspect[sign] if mentions else [
+                item for item in self._examples[("whole", sign)].items() if item[0] not in aspect_ids
+            ][:self.n_examples]
             out.extend(
-                {"comment_id": cid, "label": sign, "score": key * sign, "text": text, "mentions": scope == "aspect"}
-                for cid, key, text in self._examples[(scope, sign)].items()
+                {"comment_id": cid, "label": sign, "score": key * sign, "text": text, "mentions": mentions}
+                for cid, key, text in items
             )
         return out

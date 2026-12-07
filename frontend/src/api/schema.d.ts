@@ -123,6 +123,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/techs/{key}/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Forecast */
+        get: operations["forecast_api_techs__key__forecast_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ml/neighbors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Neighbors */
+        get: operations["neighbors_api_ml_neighbors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/evaluation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Human Evaluation */
+        get: operations["human_evaluation_api_evaluation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -133,6 +184,19 @@ export interface components {
             key: string;
             /** Name */
             name: string;
+        };
+        /** ClassificationMetrics */
+        ClassificationMetrics: {
+            /** Macro F1 */
+            macro_f1: number;
+            /** Accuracy */
+            accuracy: number;
+            /** Coverage */
+            coverage: number;
+            /** N */
+            n: number;
+            /** Macro F1 Ci95 */
+            macro_f1_ci95?: number[];
         };
         /** CoTech */
         CoTech: {
@@ -185,6 +249,31 @@ export interface components {
              */
             computed_at: string | null;
         };
+        /** DetectionMetrics */
+        DetectionMetrics: {
+            /** Tp */
+            tp: number;
+            /** Fp */
+            fp: number;
+            /** Fn */
+            fn: number;
+            /** Support */
+            support: number;
+            /** Precision */
+            precision: number;
+            /** Recall */
+            recall: number;
+            /** F1 */
+            f1: number;
+        };
+        /** DictionaryEvaluation */
+        DictionaryEvaluation: {
+            /** N */
+            n: number;
+            micro: components["schemas"]["DetectionMetrics"];
+            /** Exact Match */
+            exact_match: number;
+        };
         /** Domain */
         Domain: {
             /** Domain */
@@ -192,10 +281,112 @@ export interface components {
             /** Count */
             count: number;
         };
+        /** Forecast */
+        Forecast: {
+            uncertainty?: components["schemas"]["ForecastUncertainty"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "available" | "insufficient_data" | "not_computed";
+            /**
+             * Weeks
+             * @default 0
+             */
+            weeks: number;
+            /**
+             * Mentions
+             * @default 0
+             */
+            mentions: number;
+            /** Model */
+            model?: string | null;
+            /** Share */
+            share?: number | null;
+            /** Last Share */
+            last_share?: number | null;
+            /** Target Week */
+            target_week?: string | null;
+            /** Data Through */
+            data_through?: string | null;
+            /** Test Mae */
+            test_mae?: number | null;
+            /** Baseline Mae */
+            baseline_mae?: number | null;
+            /**
+             * Test Weeks
+             * @default 0
+             */
+            test_weeks: number;
+            /**
+             * Beats Baseline
+             * @default false
+             */
+            beats_baseline: boolean;
+            /**
+             * Experimental
+             * @default true
+             */
+            experimental: boolean;
+            /** Computed At */
+            computed_at?: string | null;
+        };
+        /** ForecastUncertainty */
+        ForecastUncertainty: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "insufficient_calibration" | "experimental";
+            /** Calibration Weeks */
+            calibration_weeks: number;
+            /** Nominal Coverage */
+            nominal_coverage: number;
+            /** Low */
+            low?: number | null;
+            /** High */
+            high?: number | null;
+            /**
+             * Coverage Validated
+             * @default false
+             */
+            coverage_validated: boolean;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HumanEvaluation */
+        HumanEvaluation: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "available" | "not_computed";
+            /** Computed At */
+            computed_at?: string | null;
+            /** Annotation Kind */
+            annotation_kind?: string | null;
+            /**
+             * Reviewers
+             * @default 0
+             */
+            reviewers: number;
+            /** Progress */
+            progress?: {
+                [key: string]: components["schemas"]["ReviewProgress"];
+            };
+            /** Dictionary */
+            dictionary?: {
+                [key: string]: components["schemas"]["DictionaryEvaluation"];
+            };
+            /** Sentiment */
+            sentiment?: {
+                [key: string]: components["schemas"]["SentimentEvaluation"];
+            };
+            neighbors?: components["schemas"]["NeighborEvaluation"] | null;
+            production?: components["schemas"]["ProductionCalibration"] | null;
         };
         /** IrrBrief */
         IrrBrief: {
@@ -207,6 +398,16 @@ export interface components {
             high: number | null;
             /** Pval */
             pval: number | null;
+            /**
+             * Qval
+             * @description BH-adjusted p-value across fitted technology coefficients
+             */
+            qval?: number | null;
+            /**
+             * Significant Adjusted
+             * @description BH FDR below 0.05; null if not computed
+             */
+            significant_adjusted?: boolean | null;
             /** Reliable */
             reliable: boolean;
             /**
@@ -214,6 +415,54 @@ export interface components {
              * @description 95% интервал не включает 1
              */
             significant: boolean;
+            /**
+             * Status
+             * @default not_computed
+             * @enum {string}
+             */
+            status: "available" | "insufficient_data" | "not_estimable" | "model_failed" | "not_computed";
+            /**
+             * N
+             * @description Число статей с технологией в выборке регрессии
+             * @default 0
+             */
+            n: number;
+        };
+        /** LiveNeighbor */
+        LiveNeighbor: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Similarity */
+            similarity: number;
+            /** Occurrences */
+            occurrences: number | null;
+            /** Reliable */
+            reliable: boolean;
+        };
+        /** LiveNeighbors */
+        LiveNeighbors: {
+            /** Technology */
+            technology: string;
+            /**
+             * Method
+             * @default Word2Vec cosine similarity
+             */
+            method: string;
+            /**
+             * Computed At Request
+             * @default true
+             */
+            computed_at_request: boolean;
+            /** Vector Size */
+            vector_size: number;
+            /** Vocabulary */
+            vocabulary: number;
+            /** Elapsed Ms */
+            elapsed_ms: number;
+            /** Neighbors */
+            neighbors: components["schemas"]["LiveNeighbor"][];
         };
         /** MapPoint */
         MapPoint: {
@@ -230,6 +479,46 @@ export interface components {
             name: string;
             /** Similarity */
             similarity: number;
+        };
+        /** NeighborEvaluation */
+        NeighborEvaluation: {
+            /** Reviewed */
+            reviewed: number;
+            /** Judged */
+            judged: number;
+            /** Relevant */
+            relevant: number;
+            /** Irrelevant */
+            irrelevant: number;
+            /** Unknown */
+            unknown: number;
+            /** Queries */
+            queries: number;
+            /** Relevance On Judged */
+            relevance_on_judged: number | null;
+            /** Coverage */
+            coverage: number | null;
+        };
+        /** ProductionCalibration */
+        ProductionCalibration: {
+            /** Method */
+            method: string;
+            /** Whole Threshold */
+            whole_threshold: number;
+            /** Aspect Threshold */
+            aspect_threshold: number;
+        };
+        /** ReviewProgress */
+        ReviewProgress: {
+            /** Completed */
+            completed: number;
+            /** Total */
+            total: number;
+            /**
+             * Uncertain
+             * @default 0
+             */
+            uncertain: number;
         };
         /**
          * Sentiment
@@ -269,6 +558,31 @@ export interface components {
             n: number;
             /** Reliable */
             reliable: boolean;
+        };
+        /** SentimentEvaluation */
+        SentimentEvaluation: {
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Classes */
+            classes: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /** Test Articles */
+            test_articles: number;
+            /** Vader Threshold */
+            vader_threshold: number;
+            /** Validation Macro F1 */
+            validation_macro_f1: {
+                [key: string]: number;
+            };
+            /** Test */
+            test: {
+                [key: string]: components["schemas"]["ClassificationMetrics"];
+            };
         };
         /** SentimentShares */
         SentimentShares: {
@@ -655,6 +969,89 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forecast_api_techs__key__forecast_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Forecast"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    neighbors_api_ml_neighbors_get: {
+        parameters: {
+            query?: {
+                tech?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveNeighbors"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    human_evaluation_api_evaluation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HumanEvaluation"];
                 };
             };
         };

@@ -191,18 +191,40 @@ def combined_doc_vec(text, model_titles, model_comments):
     v2 = doc_vec(toks, model_comments)
     return np.concatenate([v1, v2])
 
+def pseudo_label_indices(scores, eligible, top_percent=20):
+    """Classwise confidence: neutral scores near zero, polar scores far from zero.
+
+    Zero/OOV document vectors are excluded by the caller. A neutral pseudo-label is
+    a teacher prediction, never an assertion of human agreement.
+    """
+    if not 0 < top_percent <= 100:
+        raise ValueError('top_percent must be in (0, 100]')
+    scores = np.asarray(scores, dtype=float)
+    labels = np.array([label_from_score(score) for score in scores])
+    quota = max(1, int(np.ceil(len(scores) * top_percent / 100 / 3)))
+    chosen = []
+    for label in (-1, 0, 1):
+        indices = np.flatnonzero((labels == label) & np.asarray(eligible, dtype=bool))
+        confidence = -np.abs(scores[indices]) if label == 0 else np.abs(scores[indices])
+        order = np.argsort(-confidence, kind='stable')[:quota]
+        chosen.extend(indices[order])
+    return np.array(sorted(chosen), dtype=int)
+
+
 def bootstrap_classifier(texts, model_titles, model_comments, polarity_lex, keyword=None, top_percent=20):
+    if not texts:
+        return None
     attention = AspectAttention(model_comments, keyword)
     scores = np.array([aspect_sentiment_score(t, model_comments, polarity_lex, attention=attention) for t in texts])
     labels = np.array([label_from_score(s) for s in scores])
 
-    abs_scores = np.abs(scores)
-    cut = np.percentile(abs_scores, 100 - top_percent)
-    idx = abs_scores >= cut
-    X = np.vstack([combined_doc_vec(texts[i], model_titles, model_comments) for i in np.where(idx)[0]])
+    vectors = np.vstack([combined_doc_vec(text, model_titles, model_comments) for text in texts])
+    eligible = np.any(vectors != 0, axis=1)
+    idx = pseudo_label_indices(scores, eligible, top_percent)
+    X = vectors[idx]
     y = labels[idx]
 
-    if len(y) < 50:
+    if len(y) < 50 or len(np.unique(y)) < 2:
         print("Слишком мало уверенных псевдометок для bootstrap; используется lexicon", file=sys.stderr)
         return None
 

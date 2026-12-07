@@ -3,6 +3,24 @@ name = "hackernews-analytics"
 version = "0.1.0"
 description = "NLP-анализ обсуждения технологий на Hacker News"
 requires-python = ">=3.11"
+dynamic = ["dependencies"]
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}
+
+[tool.setuptools]
+py-modules = ["main", "hackernews_handler", "hackernews_retriever"]
+
+[tool.setuptools.packages.find]
+include = ["analytics*", "api*", "db*", "scripts*", "utils*", "visualization*", "hackernews_handler*", "hackernews_retriever*"]
+
+[tool.setuptools.package-data]
+analytics = ["*.json", "embeddings/*.json"]
+db = ["migrations/*.mako"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

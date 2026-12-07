@@ -1,0 +1,20 @@
+# Inference and API only. Offline training dependencies stay on the development machine.
+fastapi==0.118.0
+uvicorn==0.37.0
+SQLAlchemy==2.0.43
+numpy==1.26.4
+scipy==1.13.1
+gensim==4.3.3
+starlette==0.48.0
+pydantic==2.13.5
+pydantic-core==2.46.5
+anyio==4.15.1
+click==8.3.0
+h11==0.16.0
+greenlet==3.5.6
+smart-open==7.7.1
+wrapt==2.5.0
+typing-extensions==4.16.0
+annotated-types==0.8.0
+typing-inspection==0.4.4
+idna==3.20

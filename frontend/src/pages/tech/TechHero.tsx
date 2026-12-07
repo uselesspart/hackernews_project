@@ -36,7 +36,7 @@ export function TechHero({ profile, meta }: { profile: TechProfile; meta: Datase
           {hasVoices && (
             <>
               {" "}
-              <a href="#voices">Что именно пишут →</a>
+              <Link to="#voices">Что именно пишут →</Link>
             </>
           )}
         </p>

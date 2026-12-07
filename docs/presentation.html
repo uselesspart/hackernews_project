@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Технологический трекер Hacker News — команда 6</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111b29;color:#182b40;font-family:Arial,sans-serif}
+#stage{width:1280px;height:720px;position:absolute;left:50%;top:50%;transform-origin:50% 50%;background:#f8fafc}
+section{display:none;width:100%;height:100%;padding:64px 78px 80px;position:relative;overflow:hidden}
+section.active{display:block}.eyebrow{font-size:18px;text-transform:uppercase;letter-spacing:2px;color:#516477;margin:0 0 24px}
+h1{font-size:62px;line-height:1.08;letter-spacing:-2px;margin:0 0 28px;max-width:1070px}h2{font-size:44px;line-height:1.15;margin:0 0 32px;max-width:1080px;letter-spacing:-1px}
+h3{font-size:27px;margin:0 0 16px}p,li,td,th{font-size:24px;line-height:1.45}p{margin:0 0 20px}li{margin:12px 0}ul{padding-left:26px;margin:10px 0}
+.lead{font-size:30px;max-width:980px;color:#516477}.columns{display:grid;grid-template-columns:1fr 1fr;gap:46px}.card{padding:24px;background:#eaf0f6;border-top:4px solid #247aa7}
+.metric{font-size:70px;font-weight:700;color:#14678f;line-height:1.1;margin-bottom:12px}.small{font-size:19px;color:#516477}.note{font-size:22px;border-left:4px solid #bd7d24;padding:12px 20px;background:#fff2df;margin-top:24px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 12px;border-bottom:1px solid #cbd6e1}th{font-size:21px;color:#516477;font-weight:400}td:first-child{font-weight:700}
+.note{line-height:1.35;font-size:21px;padding:10px 18px;margin-top:18px}.card p:last-child{margin-bottom:0}.split{margin:20px 0 16px}.split+.columns .metric{font-size:60px}
+section:nth-of-type(7) .columns p{font-size:22px;line-height:1.35;margin-bottom:12px}
+section:nth-of-type(7) .metric{font-size:54px}
+.pipeline{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}.pipeline div{padding:22px;background:#eaf0f6;border-left:4px solid #247aa7;font-size:25px;line-height:1.4}.pipeline span{display:block;font-size:20px;color:#516477;margin-top:14px}
+.split{display:flex;height:70px;margin:30px 0 20px}.split span{display:flex;align-items:center;justify-content:center;font-size:23px;background:#d3e6ee}.split span:nth-child(2){background:#dce7cf}.split span:nth-child(3){background:#f1ddbd}
+code{font-family:Consolas,monospace;font-size:21px;color:#14678f}a{color:#14678f}footer{position:absolute;left:78px;right:78px;bottom:30px;display:flex;justify-content:space-between;font-size:16px;color:#516477}
+footer a{color:inherit;text-decoration:none}.steps{counter-reset:step;list-style:none;padding:0}.steps li{display:flex;gap:18px;align-items:center;margin:20px 0}.steps li:before{counter-increment:step;content:counter(step);display:grid;place-items:center;min-width:40px;height:40px;border-radius:50%;background:#14678f;color:white;font-size:22px}
+nav{position:fixed;bottom:8px;right:12px;display:flex;gap:8px;opacity:.7}nav button{font:16px Arial;padding:8px 12px;background:#eaf0f6;border:0;border-radius:3px;cursor:pointer}
+@media print{body{background:white}#stage{position:static;transform:none!important;width:1280px;height:auto}section{display:block!important;page-break-after:always;height:720px}nav{display:none}@page{size:1280px 720px;margin:0}}
+</style></head><body><main id="stage">
+<section class="active"><p class="eyebrow">Команда 6 · ML 2026</p>
+<h1>Как Hacker News<br>обсуждает технологии</h1>
+<p class="lead">Поиск, семантические связи, тональность<br>и недельный прогноз интереса</p>
+<div class="columns" style="margin-top:48px"><div><h3>Работающее локальное приложение</h3><p class="small">FastAPI · React · SQLite · обученные модели</p></div>
+<div><h3>Код и воспроизведение</h3><p><a href="https://github.com/uselesspart/hackernews_project">github.com/uselesspart/hackernews_project</a></p></div></div></section>
+
+<section><p class="eyebrow">Задача и данные</p><h2>Одна выборка — несколько взглядов<br>на обсуждение технологии</h2>
+<div class="columns"><div class="card"><div class="metric">93 713</div><h3>загруженных статей</h3><div class="metric" style="font-size:52px;margin-top:30px">1 045 657</div><p>комментариев</p></div>
+<div><p>11 апреля — 6 августа 2024 года</p><ul><li>121 технология в каталоге</li><li>Распознавание по заголовкам</li><li>Комментарии по деревьям обсуждений</li><li>Частоты, контексты, тон и вовлечённость</li></ul></div></div>
+<p class="note">Историческая аудитория HN. Частота упоминаний не равна доле рынка или качеству технологии.</p></section>
+
+<section><p class="eyebrow">Архитектура</p><h2>От открытых данных к ML и интерфейсу</h2>
+<div class="pipeline"><div>1. Hacker News API<span>Загрузка, повторы, upsert</span></div><div>2. SQLite + очистка<span>Статьи, комментарии, связи</span></div><div>3. Каталог технологий<span>Словарь и правила</span></div>
+<div>4. ML и аналитика<span>Word2Vec · VADER<br>NB2 · Ridge</span></div><div>5. FastAPI<span>Предрасчёт + вычисление<br>Word2Vec по запросу</span></div><div>6. React<span>Поиск, сравнение,<br>карта, прогноз</span></div></div>
+<p class="note">Обучаются Word2Vec и регрессии. Каталог и VADER используют правила и словари.</p></section>
+
+<section><p class="eyebrow">Метод 1 · семантика</p><h2>Word2Vec учится на контекстах слов</h2>
+<div class="columns"><div><h3>Две модели skip-gram</h3><ul><li>92 683 заголовка</li><li>73 883 комментария</li><li>50 измерений, 20 эпох</li><li>seed 42, один worker</li></ul><p class="small">1 030 оценочных статей исключены из обучения.</p></div>
+<div class="card"><div class="metric">85 %</div><h3>диагностических пар в топ-10</h3><p>Словарь технологий: 93 / 102<br>MRR: 0,506 / 0,564</p><p class="small">Заголовки / комментарии.<br>Диагностика, не независимый human gold.</p></div></div>
+<p class="note">Человеческая проверка: 50 релевантных из 91 определённой пары; 9 неясных. Только 10 технологий. t-SNE не сохраняет глобальные расстояния.</p></section>
+
+<section><p class="eyebrow">Метод 2 · человеческая проверка</p><h2>VADER откалиброван по людям</h2>
+<table><thead><tr><th>Метод</th><th>Общий тон · F1</th><th>Аспект · F1</th></tr></thead><tbody>
+<tr><td>VADER, порог 0,5</td><td>0,413</td><td>0,204</td></tr>
+<tr><td>VADER, прежний порог 0,12</td><td>0,322</td><td>0,310</td></tr>
+<tr><td>TF-IDF + SVM / нейтральный</td><td>0,295 / 0,295</td><td>0,299 / 0,299</td></tr></tbody></table>
+<p style="margin-top:20px">145 подтверждённых комментариев: 72 train / 29 validation / 44 test.<br>Для аспекта: 43 test. Разделение по статьям; пороги выбраны по validation.</p>
+<p class="note">Один разметчик, частичная выборка. 95 % интервал F1 общего тона: 0,224–0,597. Аспектный метод не обошёл baseline; после просмотра test порог не меняли.</p></section>
+
+<section><p class="eyebrow">Метод 3 · вовлечённость</p><h2>NB2 учитывает разброс<br>числа комментариев</h2>
+<div class="columns"><div><ul><li>Среднее ≈ 10,3; дисперсия ≈ 2 282</li><li>43 оцениваемые технологии</li><li>8 вариантов проверки устойчивости</li><li>95 % интервалы и поправка BH</li></ul></div>
+<div class="card"><h3>Пример: Windows</h3><div class="metric">×2,19</div><p>IRR; интервал [1,53; 3,15]<br>q ≈ 0,00098</p><p class="small">В отдельном эксперименте с календарными контролями: IRR ≈ 2,22.</p></div></div>
+<p class="note">Это условная статистическая связь с числом комментариев, а не причинный эффект технологии.</p></section>
+
+<section><p class="eyebrow">Метод 4 · прогноз</p><h2>Предсказываем долю упоминаний<br>на следующую неделю</h2>
+<p>Last-value · среднее 4 недель · лаг 4 · Ridge с четырьмя α</p>
+<div class="split"><span style="flex:9">9 недель train</span><span style="flex:3">3 validation</span><span style="flex:4">4 test</span></div>
+<div class="columns"><div><div class="metric">15 / 38</div><p>технологий обошли last-value<br>на четырёх тестовых неделях</p></div>
+<div><p>Только полные недели UTC.<br>Знаменатель — все живые статьи.<br>Признаки — предыдущие доли.</p><p class="small">Выбор метода фиксируется до test.<br>Семантические признаки не используются.</p></div></div>
+<p class="note">История короткая. Четырёх прошлых ошибок недостаточно для калибровки диапазона 90 %.</p></section>
+
+<section><p class="eyebrow">Живая демонстрация · около 3 минут</p><h2>От поиска к вычислению модели</h2>
+<div class="columns"><ol class="steps"><li>Найти Rust и открыть профиль</li><li>Сравнить Rust и Python</li><li>Посмотреть карту и категорию</li></ol>
+<ol class="steps" style="counter-reset:step 3"><li>Запустить Word2Vec на сервере</li><li>Показать исторический прогноз</li><li>Перейти к коду интеграции</li></ol></div>
+<div class="card" style="margin-top:30px"><p style="margin:0"><a href="http://127.0.0.1:8000">127.0.0.1:8000</a> ·
+<a href="http://127.0.0.1:8000/methodology">/methodology</a> ·
+<a href="http://127.0.0.1:8000/compare?keys=rust,python">/compare</a></p></div></section>
+
+<section><p class="eyebrow">Навигация по коду · около 2 минут</p><h2>Где ML соединяется с приложением</h2>
+<table><thead><tr><th>Этап</th><th>Файл / символ</th></tr></thead><tbody>
+<tr><td>Обучение Word2Vec</td><td><code>scripts/train_study_models.py</code></td></tr>
+<tr><td>Предрасчёт</td><td><code>precompute.py → precompute</code></td></tr>
+<tr><td>Модель по запросу</td><td><code>api/routers/ml.py → neighbors</code></td></tr>
+<tr><td>Чтение векторов</td><td><code>inference.py → load_vectors</code></td></tr>
+<tr><td>HTTP → интерфейс</td><td><code>MethodologyPage.tsx → infer</code></td></tr></tbody></table>
+<p class="small" style="margin-top:24px">Дополнительно: analytics/forecast.py — Ridge и хронологическая оценка;<br>calculate_irr.py — регрессия вовлечённости.</p></section>
+
+<section><p class="eyebrow">Результат и границы</p><h2>Работающая цепочка<br>«данные → ML → приложение»</h2>
+<div class="columns"><div><h3>Готово к показу</h3><ul><li>Обученные модели и сравнение методов</li><li>Поиск, сравнение, карта и прогноз</li><li>Вычисление Word2Vec на сервере</li><li>Локальный запуск и резервная копия</li></ul></div>
+<div><h3>Открытые ограничения</h3><ul><li>Частичная разметка одним человеком</li><li>Короткая прогнозная история</li><li>Ошибки аспектной тональности</li><li>Смещение аудитории Hacker News</li></ul></div></div>
+<p class="note">Словарь: micro-F1 = 0,800 на 400 контрольных заголовках. Демо готово; дальнейшая разметка расширит проверку.</p></section>
+</main><nav aria-label="Управление презентацией"><button id="prev" aria-label="Предыдущий слайд">←</button><button id="next" aria-label="Следующий слайд">→</button><button id="full">Полный экран</button></nav>
+<script>
+const stage=document.getElementById('stage'),slides=[...document.querySelectorAll('section')];let current=0;
+slides.forEach((slide,index)=>{const footer=document.createElement('footer');footer.innerHTML='<a href="https://github.com/uselesspart/hackernews_project">github.com/uselesspart/hackernews_project</a><span>Команда 6 · '+(index+1)+' / '+slides.length+'</span>';slide.append(footer)});
+function show(index){current=Math.max(0,Math.min(slides.length-1,index));slides.forEach((slide,i)=>{slide.classList.toggle('active',i===current);slide.setAttribute('aria-hidden',String(i!==current))});history.replaceState(null,'','#'+(current+1))}
+function resize(){const s=Math.min(innerWidth/1280,innerHeight/720);stage.style.transform='translate(-50%,-50%) scale('+s+')'}
+document.getElementById('prev').onclick=()=>show(current-1);document.getElementById('next').onclick=()=>show(current+1);
+document.getElementById('full').onclick=()=>document.documentElement.requestFullscreen?.();
+addEventListener('keydown',e=>{if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();show(current+1)}if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();show(current-1)}if(e.key==='Home')show(0);if(e.key==='End')show(slides.length-1);if(e.key.toLowerCase()==='f')document.documentElement.requestFullscreen?.()});
+addEventListener('resize',resize);show((parseInt(location.hash.slice(1))||1)-1);resize();
+</script></body></html>
