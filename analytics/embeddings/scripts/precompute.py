@@ -23,7 +23,7 @@ from analytics.sentiment import TechSentiment
 from analytics.sentiment_cache import CommentProcessor
 from db import session_scope
 from db.models import SentimentExample, Story, Tech, TechMetrics, TechNeighbor, TechWord, story_tech
-from db.queries import is_alive, iter_tech_thread_comments, story_tech_keys
+from db.queries import count_tech_thread_comments, is_alive, iter_tech_thread_comments, story_tech_keys
 from utils.cli import cli_main
 from utils.groups import normalize_token
 from utils.words import content_words
@@ -58,12 +58,15 @@ def story_stats(session: Session) -> dict[int, dict]:
 
 
 def comment_profiles(session: Session, keys: list[str], *, threshold: float, n_examples: int,
-                     lemmatize: bool, aspect_threshold: float | None = None
+                     lemmatize: bool, aspect_threshold: float | None = None, progress=None
                      ) -> tuple[dict[str, TechSentiment], dict[str, Counter]]:
     """
     Тональность (весь комментарий и предложения с упоминанием технологии) и частые слова
     по всем комментариям веток. Цитаты и код не входят ни в оценку, ни в слова.
     """
+    total = count_tech_thread_comments(session) if progress else None
+    if progress:
+        progress({"phase": "sentiment", "processed": 0, "total": total})
     story_keys = story_tech_keys(session)
     vader = SentimentIntensityAnalyzer()
     processor = CommentProcessor(session, vader, lemmatize_en=lemmatize)
@@ -90,7 +93,12 @@ def comment_profiles(session: Session, keys: list[str], *, threshold: float, n_e
             done += len(chunk)
             chunk = []
             print(f"  комментариев обработано: {done}")
+            if progress:
+                progress({"phase": "sentiment", "processed": done, "total": total,
+                          "current": f"comment #{cid}"})
     process(chunk)
+    if progress:
+        progress({"phase": "sentiment", "processed": done + len(chunk), "total": total})
     return sentiments, words
 
 
@@ -142,18 +150,21 @@ def compute_irr(*args, **kwargs):
 
 
 def irr_by_tech(session: Session, w2v: "Word2Vec | None" = None, family: str = "negbin",
-                min_stories: int = 30) -> dict[str, dict]:
+                min_stories: int = 30, progress=None, report=None) -> dict[str, dict]:
     """IRR по всем живым статьям (базовая категория — статьи без отслеживаемых технологий)."""
     import pandas as pd
 
+    if progress:
+        progress({"phase": "irr_read", "processed": None, "total": None})
     rows = session.execute(
         select(Story.title, Story.descendants, Story.url)
         .where(is_alive(Story), Story.title.isnot(None), Story.descendants.isnot(None), Story.descendants >= 0)
     ).all()
     df = pd.DataFrame(rows, columns=["title", "descendants", "url"])
     # Same title detector and population as the fitted model; no embeddings required.
-    from analytics.embeddings.scripts.calculate_irr import extract_tech_regex
-    frequencies = Counter(t for title in df.title for t in extract_tech_regex(title))
+    from analytics.embeddings.scripts.calculate_irr import technology_labels
+    labels = technology_labels(df.title, progress)
+    frequencies = Counter(t for values in labels for t in values)
     output = {key: {"irr_status": "insufficient_data" if frequencies[key] < min_stories else "not_estimable",
                     "irr_stories": frequencies[key]}
               for key in set(session.scalars(select(Tech.name))) | frequencies.keys()}
@@ -161,11 +172,17 @@ def irr_by_tech(session: Session, w2v: "Word2Vec | None" = None, family: str = "
         return output
     try:
         # Все технологии не реже MIN_FREQ статей, а не топ-50: API нужен IRR для каждой
-        coefs = compute_irr(df, w2v, family=family, top_n=None, interactions=False, min_freq=min_stories)
+        coefs = compute_irr(df, w2v, family=family, top_n=None, interactions=False,
+                            min_freq=min_stories, tech_lists=labels, progress=progress)
         if not coefs.attrs.get("diagnostics", {}).get("converged", False):
             raise ValueError("IRR model did not converge")
+        if report is not None:
+            report.update(diagnostics=coefs.attrs["diagnostics"],
+                          coefficients=coefs.astype(object).where(pd.notna(coefs), None).to_dict("records"))
     except Exception as e:  # мало данных, вырожденная модель — остальной предрасчёт от этого не зависит
         print(f"IRR пропущен: {e!r}")
+        if report is not None:
+            report["error"] = str(e)
         for row in output.values():
             if row["irr_status"] != "insufficient_data":
                 row["irr_status"] = "model_failed"
@@ -196,17 +213,21 @@ def precompute(session: Session, *, context_model: str | None = None, titles_mod
                n_words: int = 100, n_neighbors: int = 10, n_examples: int = 3, threshold: float = 0.12,
                lemmatize: bool = True, family: str = "negbin", allow_degenerate: bool = False,
                skip_irr: bool = False, min_irr_stories: int = 30,
-               aspect_threshold: float | None = None) -> dict[str, int]:
+               aspect_threshold: float | None = None, progress=None, irr_report=None) -> dict[str, int]:
     if min_irr_stories < 1 or not 0 <= threshold <= 1:
         raise ValueError("Positive minimum story count and a sentiment threshold between 0 and 1 required")
     if aspect_threshold is not None and not 0 <= aspect_threshold <= 1:
         raise ValueError("Aspect threshold must be between 0 and 1")
+    if progress:
+        progress({"phase": "story_stats", "processed": None, "total": None})
     techs = {name: tech_id for tech_id, name in session.execute(select(Tech.id, Tech.name))}
     stats = story_stats(session)
     now = datetime.now(UTC)
 
     neighbors, coords = {}, {}
     if context_model:
+        if progress:
+            progress({"phase": "neighbors", "processed": None, "total": None})
         from analytics.embeddings.w2v_quality import format_report, quality_report
 
         print("Соседи и карта по модели контекста...")
@@ -232,13 +253,13 @@ def precompute(session: Session, *, context_model: str | None = None, titles_mod
         if model is not None and quality_report(model.wv, list(techs))["degenerate"]:
             print("Вырожденная модель заголовков: IRR считается без эмбеддингов")
             model = None
-        irr = irr_by_tech(session, model, family, min_irr_stories)
+        irr = irr_by_tech(session, model, family, min_irr_stories, progress=progress, report=irr_report)
 
     print("Тональность и слова по всем комментариям...")
     with_stories = [key for key, tech_id in techs.items() if stats.get(tech_id, {}).get("stories")]
     sentiments, tech_words = comment_profiles(session, with_stories, threshold=threshold,
                                               n_examples=n_examples, lemmatize=lemmatize,
-                                              aspect_threshold=aspect_threshold)
+                                              aspect_threshold=aspect_threshold, progress=progress)
 
     metrics, words, examples = [], [], []
     for key, tech_id in techs.items():
@@ -263,6 +284,8 @@ def precompute(session: Session, *, context_model: str | None = None, titles_mod
     ]
 
     # Полный пересчёт: старые результаты удаляются в той же транзакции
+    if progress:
+        progress({"phase": "publish", "processed": None, "total": None})
     for model in (TechMetrics, TechNeighbor, TechWord, SentimentExample):
         session.execute(delete(model))
     for model, rows in ((TechMetrics, metrics), (TechNeighbor, neighbor_rows),

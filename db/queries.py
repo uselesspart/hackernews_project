@@ -1,6 +1,6 @@
 from collections.abc import Iterator
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from .models import Comment, Story, Tech, story_tech
@@ -42,7 +42,7 @@ def story_tech_keys(session: Session) -> dict[int, list[str]]:
     return out
 
 
-def iter_tech_thread_comments(session: Session) -> Iterator[tuple[int, str, int]]:
+def _tech_thread_comments_query():
     """
     (id, текст, id статьи) всех живых комментариев веток к живым статьям, у которых есть технология.
     Один проход вместо запроса на каждую технологию: комментарий статьи о Rust и Go читается один раз.
@@ -66,7 +66,17 @@ def iter_tech_thread_comments(session: Session) -> Iterator[tuple[int, str, int]
                or_(thread.c.deleted.is_(None), thread.c.deleted.is_(False)))
         .order_by(thread.c.id)
     )
-    yield from session.execute(stmt.execution_options(yield_per=5000)).tuples()
+    return stmt
+
+
+def iter_tech_thread_comments(session: Session) -> Iterator[tuple[int, str, int]]:
+    """Stream live comments, including replies below deleted parents."""
+    yield from session.execute(_tech_thread_comments_query().execution_options(yield_per=5000)).tuples()
+
+
+def count_tech_thread_comments(session: Session) -> int:
+    query = _tech_thread_comments_query().order_by(None).subquery()
+    return session.scalar(select(func.count()).select_from(query))
 
 
 def iter_tech_names(session: Session, limit: int | None = None) -> Iterator[tuple[int, str]]:

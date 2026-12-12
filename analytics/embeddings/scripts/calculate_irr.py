@@ -1,4 +1,5 @@
 import argparse
+import gc
 import json
 from collections import Counter
 from itertools import combinations
@@ -52,6 +53,18 @@ def extract_tech_regex(text: str) -> list[str]:
     hits = sorted(((m.start(), tech) for tech, pat in COMPILED_PATTERNS.items() if (m := pat.search(text))),
                   key=lambda hit: hit[0])
     return list(dict.fromkeys(tech for _, tech in hits))[:MAX_TECHS_PER_TITLE]
+
+
+def technology_labels(titles: pd.Series, progress=None) -> pd.Series:
+    if progress is None:
+        return titles.apply(extract_tech_regex)
+    labels = []
+    for start in range(0, len(titles), 1000):
+        chunk = titles.iloc[start:start + 1000]
+        labels.extend(chunk.map(extract_tech_regex))
+        progress({"phase": "irr_features", "processed": len(labels), "total": len(titles),
+                  "current": str(chunk.iloc[-1])[:160]})
+    return pd.Series(labels, index=titles.index, dtype=object)
 
 
 class PairSimilarity:
@@ -154,7 +167,33 @@ def high_vif_columns(X: pd.DataFrame, max_vif: float) -> list[str]:
     return dropped
 
 
-def fit_count_model(X: pd.DataFrame, y: np.ndarray, family: str, max_vif: float | None = None):
+class _MemoryBoundGLM(sm.GLM):
+    """Release cyclic WLS temporaries at the iteration boundary in statsmodels 0.14."""
+
+    def __init__(self, *args, progress=None, phase="irr_fit", **kwargs):
+        self.progress, self.phase = progress, phase
+        super().__init__(*args, **kwargs)
+
+    def _update_history(self, tmp_result, mu, history):
+        history = super()._update_history(tmp_result, mu, history)
+        # _MinimalWLS returns self-referencing Bunch instances. Explicit collection
+        # removes previous iterations even after promotion to older generations.
+        gc.collect()
+        if self.progress:
+            self.progress({"phase": self.phase, "iteration": len(history["deviance"]) - 2,
+                           "processed": None, "total": None, "features": self.exog.shape[1]})
+        return history
+
+
+def _fit_glm(model, **kwargs):
+    try:
+        gc.collect()
+        return model.fit(**kwargs)
+    finally:
+        gc.collect()
+
+
+def fit_count_model(X: pd.DataFrame, y: np.ndarray, family: str, max_vif: float | None = None, progress=None):
     """
     GLM для числа комментариев. По умолчанию — отрицательная биномиальная (NB2):
     число комментариев сильно сверхдисперсно, и у Пуассона ошибки занижены.
@@ -171,15 +210,17 @@ def fit_count_model(X: pd.DataFrame, y: np.ndarray, family: str, max_vif: float 
         if collinear:
             print(f"Warning: исключены почти коллинеарные признаки (VIF > {max_vif:g}): {', '.join(collinear)}")
             X = X.drop(columns=collinear)
-    poisson = sm.GLM(y, X, family=sm.families.Poisson())
+    poisson = _MemoryBoundGLM(y, X, family=sm.families.Poisson(), progress=progress, phase="irr_poisson")
     if family == "poisson":
         # Робастные (sandwich) ошибки не требуют предположения var = mean
-        return poisson.fit(cov_type="HC0"), None
+        return _fit_glm(poisson, cov_type="HC0"), None
 
-    mu = poisson.fit().mu
+    mu = _fit_glm(poisson).mu
     # Оценка alpha по Cameron & Trivedi: ((y - mu)^2 - y) / mu = alpha * mu + e (МНК без константы)
     alpha = max(float(np.sum((y - mu) ** 2 - y) / np.sum(mu ** 2)), 1e-8)
-    return sm.GLM(y, X, family=sm.families.NegativeBinomial(alpha=alpha)).fit(), alpha
+    model = _MemoryBoundGLM(y, X, family=sm.families.NegativeBinomial(alpha=alpha),
+                            progress=progress, phase="irr_negbin")
+    return _fit_glm(model), alpha
 
 
 def load_titles(path: str, max_rows: int, sample: int | None) -> pd.DataFrame:
@@ -339,7 +380,8 @@ def parse_args():
 
 def compute_irr(df: pd.DataFrame, w2v: Word2Vec | None = None, family: str = "negbin", groups: bool = False,
                 top_n: int | None = TOP_N, controls: bool = True, max_vif: float | None = MAX_VIF,
-                interactions: bool = True, min_freq: int = MIN_FREQ, calendar: bool = False) -> pd.DataFrame:
+                interactions: bool = True, min_freq: int = MIN_FREQ, calendar: bool = False,
+                progress=None, tech_lists: pd.Series | None = None) -> pd.DataFrame:
     """
     Таблица IRR по DataFrame с колонками title, descendants и (необязательно) url; индекс — позиционный.
     Базовая категория — статьи без технологий из топа, поэтому на вход нужны все статьи,
@@ -351,7 +393,12 @@ def compute_irr(df: pd.DataFrame, w2v: Word2Vec | None = None, family: str = "ne
     if df.empty or not np.isfinite(df['descendants']).all() or (df['descendants'] < 0).any():
         raise ValueError("Expected nonempty data with finite nonnegative comment counts")
     print("Извлечение технологий из заголовков...")
-    tech_lists = df['title'].apply(extract_tech_regex)
+    if tech_lists is None:
+        tech_lists = technology_labels(df['title'], progress)
+    elif len(tech_lists) != len(df):
+        raise ValueError("Technology labels must match the input population")
+    else:
+        tech_lists = tech_lists.reset_index(drop=True)
     if groups:
         if w2v is None:
             raise ValueError("Для --groups нужна --model")
@@ -386,7 +433,7 @@ def compute_irr(df: pd.DataFrame, w2v: Word2Vec | None = None, family: str = "ne
 
     print(f"Строк: {len(X)}, признаков: {X.shape[1]}; "
           f"комментарии: среднее={y.mean():.2f}, дисперсия={y.var():.2f}")
-    result, alpha = fit_count_model(X, y, family, max_vif=max_vif)
+    result, alpha = fit_count_model(X, y, family, max_vif=max_vif, progress=progress)
     if alpha is not None:
         print(f"Оценка сверхдисперсии NB: alpha={alpha:.4f}")
     table = adjust_technology_pvalues(irr_table(result), top_tech)
