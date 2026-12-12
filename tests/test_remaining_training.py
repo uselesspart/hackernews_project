@@ -1,3 +1,4 @@
+import gzip
 import json
 import subprocess
 import sys
@@ -25,7 +26,8 @@ def test_count_matches_stream_including_replies_below_deleted_parents(classified
     engine.dispose()
 
 
-def test_remaining_job_runs_on_copy_and_monitor_is_read_only(tmp_path, run_cli, capsys):
+@pytest.mark.parametrize("with_refresh", [False, True])
+def test_remaining_job_runs_on_copy_and_monitor_is_read_only(tmp_path, run_cli, capsys, with_refresh):
     rng = np.random.default_rng(42)
     start = datetime(2025, 1, 6, tzinfo=UTC)
     items = []
@@ -57,11 +59,37 @@ def test_remaining_job_runs_on_copy_and_monitor_is_read_only(tmp_path, run_cli, 
     output = tmp_path / "result"
     arguments = ["--output", output, "--source-db", source, "--context-model", vectors,
                  "--dataset-manifest", manifest, "--min-irr-stories", "2", "--max-memory-mib", "0"]
+    if with_refresh:
+        refresh = tmp_path / "refresh"
+        refresh.mkdir()
+        timestamp = int((start + timedelta(weeks=20, hours=12)).timestamp())
+        updated = [dict(items[0], title="Python internals"), dict(items[1], deleted=True),
+                   {"id": 5000, "type": "story", "title": "Rust tools", "time": timestamp, "descendants": 15},
+                   {"id": 5001, "type": "comment", "parent": 5000, "text": "Rust is wonderful!", "time": timestamp + 1}]
+        with gzip.open(refresh / "items.jsonl.gz", "wt", encoding="utf-8") as handle:
+            handle.write("\n".join(json.dumps(item) for item in updated) + "\n")
+        (refresh / "manifest.json").write_text(json.dumps({"complete": True,
+            "start_utc": (start + timedelta(weeks=19)).isoformat(),
+            "end_exclusive_utc": (start + timedelta(weeks=21)).isoformat(),
+            "downloaded": {"story": 2, "comment": 2}}), encoding="utf-8")
+        arguments += ["--refresh-dir", refresh]
     assert run_cli(job.main, *arguments) == 0
     state = job.read_state(output)
     assert state["status"] == "completed" and state["completed_stages"] == list(job.STAGES)
     assert source.read_bytes() == source_before
     result = json.loads((output / "results.json").read_text(encoding="utf-8"))
+    assert (result["counts"]["stories"], result["counts"]["comments"]) == (60 + with_refresh, 40 + with_refresh)
+    if with_refresh:
+        assert result["coverage"]["refresh"]["new_ids"] == {"story": 1, "comment": 1}
+        assert result["coverage"]["refresh"]["overlapping_ids"] == {"story": 1, "comment": 1}
+        from db.models import Comment, Story, Tech, story_tech
+        check_engine = create_engine(f"sqlite:///{(output / 'hn.db').as_posix()}")
+        with Session(check_engine) as session:
+            assert session.get(Story, 1).title == "Python internals"
+            assert session.get(Comment, 1001).deleted is True
+            names = session.scalars(select(Tech.name).join(story_tech).where(story_tech.c.story_id == 1)).all()
+            assert names == ["python"]
+        check_engine.dispose()
     assert result["counts"]["irr_available"] >= 1
     result_engine = create_engine(f"sqlite:///{(output / 'hn.db').as_posix()}")
     with Session(result_engine) as session:
@@ -73,6 +101,19 @@ def test_remaining_job_runs_on_copy_and_monitor_is_read_only(tmp_path, run_cli, 
     assert (output / "state.json").read_bytes() == before_monitor
     assert "МОНИТОР" in capsys.readouterr().out
     assert run_cli(job.main, *arguments) == 0  # Resume uses completed stages safely.
+
+
+@pytest.mark.parametrize("start,end,complete", [
+    ("2025-01-21T00:00:00+00:00", "2025-01-27T00:00:00+00:00", True),
+    ("2025-01-13T00:00:00+00:00", "2025-01-19T00:00:00+00:00", True),
+    ("2025-01-13T00:00:00+00:00", "2025-01-27T00:00:00+00:00", False),
+])
+def test_refresh_rejects_gaps_shorter_coverage_and_incomplete_downloads(tmp_path, start, end, complete):
+    base = {"start_utc": "2025-01-06T00:00:00+00:00", "end_exclusive_utc": "2025-01-20T00:00:00+00:00"}
+    (tmp_path / "manifest.json").write_text(json.dumps({"complete": complete,
+        "start_utc": start, "end_exclusive_utc": end}), encoding="utf-8")
+    with pytest.raises(ValueError):
+        job.refresh_inputs(tmp_path, base)
 
 
 def test_lightweight_monitor_import_and_memory_guard(tmp_path):

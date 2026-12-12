@@ -21,6 +21,7 @@ from utils.training_resources import rss_bytes
 STAGES = ("prepare", "profiles", "forecast", "verify")
 PHASES = {
     "prepare": "Копия подготовленной базы", "story_stats": "Статистика статей",
+    "ingest": "Импорт докачки", "classify": "Обновление связей технологий",
     "neighbors": "Соседи Word2Vec и карта технологий", "irr_read": "Чтение статей для IRR",
     "irr_features": "Распознавание технологий для IRR", "irr_poisson": "IRR: начальная модель Пуассона",
     "irr_negbin": "IRR: отрицательная биномиальная модель", "sentiment": "VADER и частоты слов",
@@ -222,6 +223,68 @@ def monitor(directory, once=False):
             sys.stdout.flush()
 
 
+def refresh_inputs(directory, coverage):
+    directory = Path(directory).resolve()
+    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+    if not manifest.get("complete") or manifest.get("comments") != coverage.get("comments"):
+        raise ValueError("Refresh must be complete and use the same comments policy")
+    start, end = (datetime.fromisoformat(manifest[key]) for key in ("start_utc", "end_exclusive_utc"))
+    base_start, base_end = (datetime.fromisoformat(coverage[key]) for key in ("start_utc", "end_exclusive_utc"))
+    if not base_start <= start <= base_end <= end or start >= end:
+        raise ValueError("Refresh coverage must overlap the base and extend it without a gap")
+    payload = directory / "items.jsonl.gz"
+    with payload.open("rb") as handle:
+        digest = hashlib.file_digest(handle, "sha256").hexdigest()
+    return {"directory": str(directory), "manifest": manifest, "payload_sha256": digest}
+
+
+def merge_refresh(engine, refresh, coverage, progress):
+    """Upsert a completed overlap snapshot and verify the union of primary keys."""
+    from sqlalchemy import func, select
+    from sqlalchemy.orm import Session
+
+    from analytics.embeddings.scripts.classify_tech import classify_stories
+    from db.models import Comment, Story
+    from hackernews_handler import HNHandler
+    from utils.io import iter_jsonl
+
+    progress({"phase": "ingest", "processed": None, "total": None})
+    payload = Path(refresh["directory"]) / "items.jsonl.gz"
+    ids = {"story": set(), "comment": set()}
+    for item in iter_jsonl(payload):
+        kind, item_id = item.get("type"), item.get("id")
+        if kind not in ids or type(item_id) is not int or item_id in ids[kind]:
+            raise ValueError("Refresh contains unsupported or duplicate item IDs")
+        ids[kind].add(item_id)
+    if {kind: len(values) for kind, values in ids.items()} != refresh["manifest"]["downloaded"]:
+        raise ValueError("Refresh payload does not match its manifest")
+    expected, overlap = {}, {}
+    with Session(engine) as session:
+        for kind, model in (("story", Story), ("comment", Comment)):
+            before = session.scalar(select(func.count()).select_from(model))
+            if before != coverage["downloaded"][kind]:
+                raise ValueError("Base database population does not match its manifest")
+            values = sorted(ids[kind])
+            overlap[kind] = sum(session.scalar(select(func.count()).select_from(model).where(
+                model.id.in_(values[start:start + 500]))) for start in range(0, len(values), 500))
+            expected[kind] = before + len(values) - overlap[kind]
+    HNHandler(engine).ingest_from_path(payload)
+    progress({"phase": "classify", "processed": None, "total": None})
+    with Session(engine) as session:
+        classify_stories(session)
+        actual = {kind: session.scalar(select(func.count()).select_from(model))
+                  for kind, model in (("story", Story), ("comment", Comment))}
+    if actual != expected:
+        raise ValueError("Merged population differs from the verified union of IDs")
+    merged = {key: value for key, value in coverage.items() if key not in ("windows", "items")}
+    return {**merged, "end_exclusive_utc": refresh["manifest"]["end_exclusive_utc"],
+            "downloaded": actual, "complete": True,
+            "refresh": {"payload_sha256": refresh["payload_sha256"],
+                        "coverage": refresh["manifest"], "overlapping_ids": overlap,
+                        "new_ids": {kind: len(ids[kind]) - overlap[kind] for kind in ids}},
+            "coverage": coverage.get("coverage", "") + " Overlap refreshed by ID; counts are the merged population."}
+
+
 def run_job(args):
     from sqlalchemy import delete, func, select
     from sqlalchemy.orm import Session
@@ -244,6 +307,10 @@ def run_job(args):
               "model_sha256": model_files, "coverage": coverage,
               "threshold": args.threshold, "aspect_threshold": args.aspect_threshold,
               "min_irr_stories": args.min_irr_stories}
+    refresh_directory = getattr(args, "refresh_dir", None)
+    refresh = refresh_inputs(refresh_directory, coverage) if refresh_directory else None
+    if refresh:
+        config["refresh"] = refresh
     signature = hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()
     args.output.mkdir(parents=True, exist_ok=True)
     with job_lock(args.output), JobProgress(args.output, limit_mib=args.max_memory_mib, signature=signature) as job:
@@ -257,9 +324,18 @@ def run_job(args):
                 src.backup(dst, pages=256, progress=lambda status, left, total: job.report(
                     {"phase": "prepare", "processed": total - left, "total": total}))
             temporary.replace(database)
+            if refresh:
+                merge_engine = get_engine("sqlite:///" + database.as_posix())
+                try:
+                    coverage = merge_refresh(merge_engine, refresh, coverage, job.report)
+                finally:
+                    merge_engine.dispose()
+            write_json(args.output / "manifest.json", coverage)
             job.complete_stage("prepare")
         elif not database.is_file():
             raise ValueError("The prepared database is missing; use a fresh output directory")
+        elif refresh:
+            coverage = json.loads((args.output / "manifest.json").read_text(encoding="utf-8"))
         engine = get_engine("sqlite:///" + database.as_posix())
         try:
             if "profiles" not in job.data["completed_stages"]:
@@ -330,6 +406,7 @@ def main():
     parser.add_argument("--source-db", type=Path)
     parser.add_argument("--context-model", type=Path)
     parser.add_argument("--dataset-manifest", type=Path)
+    parser.add_argument("--refresh-dir", type=Path, help="Completed overlapping snapshot to merge before calculations")
     parser.add_argument("--threshold", type=float, default=.05)
     parser.add_argument("--aspect-threshold", type=float, default=.05)
     parser.add_argument("--min-irr-stories", type=int, default=30)
