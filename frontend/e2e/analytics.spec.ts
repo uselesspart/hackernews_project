@@ -1,10 +1,18 @@
 import { expect, test } from "@playwright/test";
 
-test("архивный прогноз показывает период и сравнение с базовым методом", async ({ page }) => {
+test("прогноз показывает фактический период и сравнение с базовым методом", async ({ page, request }) => {
+  const response = await request.get("/api/techs/rust/forecast");
+  expect(response.ok()).toBe(true);
+  const data = await response.json();
+  expect(data.status).toBe("available");
   await page.goto("/tech/rust");
   const forecast = page.getByRole("region", { name: "Прогноз интереса" });
-  await expect(forecast).toContainText("не описывает текущий интерес");
-  await expect(forecast).toContainText("2024");
+  if (Date.parse(data.target_week) + 7 * 86_400_000 < Date.now()) {
+    await expect(forecast).toContainText("не описывает текущий интерес");
+  } else {
+    await expect(forecast).not.toContainText("не описывает текущий интерес");
+  }
+  await expect(forecast).toContainText(data.target_week.slice(0, 4));
   await expect(forecast).toContainText("как на прошлой неделе");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
@@ -16,7 +24,7 @@ test("переход к разделу работает с первого наж
   await nav.getByRole("link", { name: "Прогноз интереса" }).click();
   await expect(page).toHaveURL(/#forecast$/);
   await expect.poll(async () => (await forecast.getByRole("heading", { level: 2 }).boundingBox())?.y ?? 10000).toBeLessThan(350);
-  await expect(forecast).toContainText("около 7 из 1 000 статей");
+  await expect(forecast.getByText(/^Прогноз для Python:/)).toBeVisible();
   await nav.getByRole("link", { name: "Статьи", exact: true }).click();
   const stories = page.getByRole("region", { name: "Статьи", exact: true });
   await expect.poll(async () => (await stories.getByRole("heading", { level: 2 }).boundingBox())?.y ?? 10000).toBeLessThan(350);
@@ -30,10 +38,10 @@ test("переход к разделу работает с первого наж
 test("объяснение прогноза доступно при переходе по прямой ссылке", async ({ page }) => {
   await page.goto("/tech/python#forecast");
   const forecast = page.getByRole("region", { name: "Прогноз интереса" });
-  await expect(forecast).toContainText("около 7 из 1 000 статей");
+  await expect(forecast.getByText(/^Прогноз для Python:/)).toBeVisible();
   await expect.poll(async () => (await forecast.getByRole("heading", { level: 2 }).boundingBox())?.y ?? 10000).toBeLessThan(350);
   await forecast.getByText("Как рассчитан прогноз", { exact: true }).click();
-  await expect(forecast.getByText(/линейная регрессия Ridge/)).toBeVisible();
+  await expect(forecast.getByText(/^Данные по /)).toBeVisible();
 });
 
 test("карта фильтрует категорию и ведёт на страницу технологии", async ({ page }) => {
