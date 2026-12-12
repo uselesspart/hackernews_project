@@ -18,7 +18,7 @@ export function HumanEvaluation() {
   const whole = report.sentiment?.label_comment, aspect = report.sentiment?.label_tech;
   const dictionary = report.dictionary?.titles_holdout;
   const neighbors = report.neighbors;
-  const methods = [["vader_calibrated", "VADER в приложении"], ["vader_original", "VADER до калибровки"],
+  const methods = [["vader_calibrated", "VADER после калибровки"], ["vader_original", "VADER до калибровки"],
     ["tfidf_svm", "TF-IDF + SVM"], ["neutral", "Всегда нейтральный"]] as const;
   const interval = whole?.test.vader_calibrated?.macro_f1_ci95 ?? [];
   const [lower, upper] = interval;
@@ -56,10 +56,11 @@ export function HumanEvaluation() {
         пересэмплированы целые статьи. Это предварительная оценка на небольшой части данных.</p>}
       <Note>В тесте общего тона только {whole.classes.test?.["-1"] ?? 0} отрицательных и {whole.classes.test?.["1"] ?? 0} положительных примеров.
         Аспектный VADER не обошёл нейтральный baseline на этом тесте; его результаты в профиле — экспериментальный сигнал.</Note>
-      <p>Рабочие пороги: общий тон {report.production?.whole_threshold}; аспект {report.production?.aspect_threshold}.
+      <p>Пороги, выбранные по разметке: общий тон {report.production?.whole_threshold}; аспект {report.production?.aspect_threshold}.
         Сравнение с прежним порогом 0,12 показано отдельно. Test не использовался для выбора рабочих порогов.</p>
     </div>}
-    {neighbors && <div className={styles.block}><h3>Семантические соседи Word2Vec</h3>
+    {neighbors && <div className={styles.block}><h3>Проверка предыдущей модели Word2Vec</h3>
+      <p>Оценка относится к модели до обновления корпуса. Для новой модели отдельная человеческая проверка ещё не проводилась.</p>
       <p>Проверено {neighbors.reviewed} пар для {neighbors.queries} технологий: релевантных {neighbors.relevant},
         нерелевантных {neighbors.irrelevant}, неясных {neighbors.unknown}.</p>
       <p>Среди определённых ответов релевантны {neighbors.relevant}/{neighbors.judged}

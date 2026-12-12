@@ -144,11 +144,16 @@ def forecast_interval(point, errors, coverage=.9):
     return output
 
 
-def run_forecasts(session):
-    weekly = weekly_shares(session)
+def run_forecasts(session, *, coverage_start=None, coverage_end=None, progress=None):
+    if progress:
+        progress({"phase": "weekly", "processed": None, "total": None})
+    weekly = weekly_shares(session, coverage_start, coverage_end)
     results, predictions = {}, []
-    for key, frame in weekly.groupby("tech", sort=True):
+    total = weekly.tech.nunique()
+    for done, (key, frame) in enumerate(weekly.groupby("tech", sort=True), 1):
         result, rows = evaluate_series(frame)
         results[key] = result
         predictions.extend({"tech": key, **row} for row in rows)
+        if progress:
+            progress({"phase": "forecast", "processed": done, "total": total, "current": key})
     return weekly, results, pd.DataFrame(predictions)

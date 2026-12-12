@@ -153,3 +153,38 @@ class SentimentExample(Base):
     text: Mapped[str] = mapped_column(String)
     # True — пример из реплики с упоминанием технологии, score — тон этих предложений
     mentions: Mapped[bool | None] = mapped_column(Boolean)
+
+
+class CommentProseCache(Base):
+    """Current cleaned prose and VADER score; raw edits replace this row."""
+    __tablename__ = 'comment_prose_cache'
+
+    comment_id: Mapped[int] = mapped_column(ForeignKey('comment.id', ondelete='CASCADE'), primary_key=True)
+    raw_sha256: Mapped[str] = mapped_column(String(64))
+    prose_version: Mapped[str] = mapped_column(String(64))
+    paragraphs: Mapped[list[str]] = mapped_column(JSON)
+    has_quote: Mapped[bool] = mapped_column(Boolean)
+    has_code: Mapped[bool] = mapped_column(Boolean)
+    prose_sha256: Mapped[str] = mapped_column(String(64))
+    score_version: Mapped[str] = mapped_column(String(64))
+    whole_score: Mapped[float | None] = mapped_column(Float)
+
+
+class CommentTokenCache(Base):
+    """Tokenization has its own version, independent of VADER and aspect rules."""
+    __tablename__ = 'comment_token_cache'
+
+    comment_id: Mapped[int] = mapped_column(ForeignKey('comment.id', ondelete='CASCADE'), primary_key=True)
+    prose_sha256: Mapped[str] = mapped_column(String(64))
+    token_version: Mapped[str] = mapped_column(String(64))
+    tokens: Mapped[list[str]] = mapped_column(JSON)
+
+
+class CommentAspectCache(Base):
+    __tablename__ = 'comment_aspect_cache'
+
+    comment_id: Mapped[int] = mapped_column(ForeignKey('comment.id', ondelete='CASCADE'), primary_key=True)
+    tech_key: Mapped[str] = mapped_column(String(50), primary_key=True)
+    prose_sha256: Mapped[str] = mapped_column(String(64))
+    aspect_version: Mapped[str] = mapped_column(String(64))
+    score: Mapped[float | None] = mapped_column(Float)

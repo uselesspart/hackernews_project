@@ -1,0 +1,4 @@
+# Collection, resumable downloads, SQL ingestion and title classification.
+requests==2.32.5
+urllib3==2.8.0
+SQLAlchemy==2.0.43

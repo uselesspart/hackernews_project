@@ -66,13 +66,15 @@ def prepare_workbook(data):
     styles = ET.fromstring('''<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
       <numFmts count="1"><numFmt numFmtId="164" formatCode="0.000"/></numFmts>
       <fonts count="1"><font><sz val="11"/><name val="Arial"/></font></fonts>
-      <fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
+      <fills count="2"><fill><patternFill patternType="none"/></fill>
+        <fill><patternFill patternType="gray125"/></fill></fills>
       <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
       <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
       <cellXfs count="3">
         <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1"/>
         <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1"/>
-        <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>
+        <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1">
+          <alignment wrapText="1" vertical="top"/></xf>
       </cellXfs>
       <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
     </styleSheet>''')
@@ -100,7 +102,8 @@ with ZipFile(base / 'prepared.pptx', 'w', compression=ZIP_DEFLATED) as output:
             element = ET.fromstring(data)
             # The selected skill uses quarter points. Quantize to half points without changing its layout.
             for props in element.iter():
-                if props.tag in ('{'+ns['a']+'}rPr', '{'+ns['a']+'}defRPr', '{'+ns['a']+'}endParaRPr') and 'sz' in props.attrib:
+                if (props.tag in ('{'+ns['a']+'}rPr', '{'+ns['a']+'}defRPr', '{'+ns['a']+'}endParaRPr')
+                        and 'sz' in props.attrib):
                     props.set('sz', str(round(int(props.attrib['sz']) / 50) * 50))
             if name.startswith('ppt/slides/slide'):
                 number = int(Path(name).stem.removeprefix('slide'))
@@ -131,7 +134,8 @@ with ZipFile(base / 'prepared.pptx', 'w', compression=ZIP_DEFLATED) as output:
                         if not line:
                             ET.SubElement(body, '{'+ns['a']+'}p')
                         else:
-                            body.append(note_paragraph(line, bold=line in ('Notes', 'Sources'), bullet=line not in ('Notes', 'Sources')))
+                            body.append(note_paragraph(
+                                line, bold=line in ('Notes', 'Sources'), bullet=line not in ('Notes', 'Sources')))
             data = xml(element)
         output.writestr(name, data)
 print('Prepared native chart workbook, heading roles and speaker notes')

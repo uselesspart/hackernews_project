@@ -34,7 +34,6 @@ def test_story_row(handler):
 @pytest.mark.parametrize("item", [
     {"id": 1, "type": "comment", "text": "x"},
     {"id": 1, "type": "story"},
-    {"id": 1, "type": "story", "title": ""},
 ])
 def test_story_row_rejects(handler, item):
     assert handler._story_row(item) is None
@@ -43,7 +42,7 @@ def test_story_row_rejects(handler, item):
 def test_story_row_defaults(handler):
     row = handler._story_row({"id": 5, "type": "story", "title": "T", "kids": None, "dead": True})
     assert row["kids"] == []
-    assert row["time"] is None
+    assert "time" not in row
     assert row["dead"] is True and row["deleted"] is False
 
 
@@ -62,7 +61,40 @@ def test_escaped_code_survives_ingestion_and_sentiment_cleaning(handler):
 
 def test_comment_row_deleted_has_no_text(handler):
     row = handler._comment_row(next(i for i in HN_ITEMS if i["id"] == 14))
-    assert row["text"] is None and row["deleted"] is True
+    assert "text" not in row and row["deleted"] is True
+
+
+@pytest.mark.parametrize("batch_size", [1, 100])
+def test_partial_tombstones_preserve_metadata_and_tree(engine, tmp_path, batch_size):
+    handler = HNHandler(engine, batch_size=batch_size)
+    items = [HN_ITEMS[0], HN_ITEMS[4], HN_ITEMS[5],
+             {"id": 1, "type": "story", "deleted": True},
+             {"id": 10, "type": "comment", "deleted": True},
+             {"id": 1, "type": "story", "score": 42}]
+    path = write_jsonl(tmp_path / "patches.jsonl", items)
+    handler.ingest_from_path(path)
+    handler.ingest_from_path(path)  # replay is safe across batches too
+    with Session(engine) as session:
+        story = session.get(Story, 1)
+        assert story.deleted and story.title == HN_ITEMS[0]["title"]
+        assert story.score == 42 and story.kids == [10, 12]
+        parent = session.get(Comment, 10)
+        assert parent.deleted and parent.parent == 1 and parent.text == "Great language"
+        assert session.get(Comment, 11).parent == 10
+    handler.ingest_from_path(write_jsonl(tmp_path / "restore.jsonl", [HN_ITEMS[0], HN_ITEMS[4]]))
+    with Session(engine) as session:
+        assert session.get(Story, 1).deleted is False
+        assert session.get(Comment, 10).deleted is False
+
+
+def test_unknown_tombstone_and_explicit_null(handler, engine, tmp_path):
+    items = [{"id": 99, "type": "story", "deleted": True}, HN_ITEMS[0],
+             {"id": 1, "type": "story", "url": None}]
+    handler.ingest_from_path(write_jsonl(tmp_path / "deleted.jsonl", items))
+    with Session(engine) as session:
+        assert session.get(Story, 99).deleted
+        assert session.get(Story, 1).url is None
+        assert session.get(Story, 1).title == HN_ITEMS[0]["title"]
 
 
 def test_ingest_counts_and_rows(handler, engine, items_file):

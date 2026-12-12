@@ -16,6 +16,7 @@ from pathlib import Path
 import requests
 
 from analytics.embeddings.patterns import COMPILED_PATTERNS
+from scripts.download_progress import DownloadProgress
 from utils.cli import cli_main
 
 ALGOLIA = 'https://hn.algolia.com/api/v1/search_by_date'
@@ -47,7 +48,8 @@ def exclusive_run(directory):
 
 
 class Api:
-    def __init__(self, rate=10, timeout=20):
+    def __init__(self, rate=10, timeout=20, progress=None):
+        self.progress = progress
         self.rate = rate
         self.timeout = timeout
         self.local = threading.local()
@@ -56,10 +58,13 @@ class Api:
         self.stop = threading.Event()
 
     def get(self, url, params=None):
+        item_id = int(url[len(FIREBASE):-5]) if self.progress and url.startswith(FIREBASE) else None
         if not hasattr(self.local, 'session'):
             self.local.session = requests.Session()
             self.local.session.headers['User-Agent'] = 'HN-Analytics-Backfill/1.0'
         for attempt in range(4):
+            if item_id is not None:
+                self.progress.request_state(item_id, "waiting", attempt + 1)
             if self.stop.is_set():
                 raise RuntimeError('Download interrupted')
             with self.gate:
@@ -68,6 +73,8 @@ class Api:
             if self.stop.wait(delay):
                 raise RuntimeError('Download interrupted')
             try:
+                if item_id is not None:
+                    self.progress.request_state(item_id, "http", attempt + 1)
                 response = self.local.session.get(url, params=params, timeout=(5, self.timeout))
                 response.raise_for_status()
                 value = response.json()
@@ -77,6 +84,8 @@ class Api:
             except (requests.RequestException, ValueError):
                 if attempt == 3:
                     raise
+                if item_id is not None:
+                    self.progress.request_state(item_id, "retry", attempt + 1)
                 if self.stop.wait(min(30, 2 ** attempt)):
                     raise RuntimeError('Download interrupted') from None
 
@@ -131,13 +140,15 @@ def configure(connection, weeks, include_current, comments, now=None):
     return config
 
 
-def discover(connection, api, limit=0):
+def discover(connection, api, limit=0, progress=None):
     processed = 0
     while row := connection.execute(
             "SELECT start,stop FROM windows WHERE state='pending' ORDER BY start DESC LIMIT 1").fetchone():
         if limit and processed >= limit:
             break
         start, end = row
+        if progress:
+            progress.begin_window(start, end)
         response = api.search(start, end)
         hits = response.get('hits')
         count = response.get('nbHits')
@@ -149,9 +160,13 @@ def discover(connection, api, limit=0):
                 raise ValueError('Search cannot exhaust a one-second window; stopping without skipping it')
             middle = (start + end) // 2
             with connection:
+                before = connection.total_changes
                 connection.executemany('INSERT OR IGNORE INTO windows(start,stop) VALUES(?,?)',
                                        [(start, middle), (middle, end)])
+                inserted = connection.total_changes - before
                 connection.execute("UPDATE windows SET state='split' WHERE start=? AND stop=?", row)
+            if progress:
+                progress.discovered(start, end, split=True, new_windows=inserted)
         else:
             ids = set()
             for hit in hits:
@@ -163,9 +178,13 @@ def discover(connection, api, limit=0):
             if len(ids) != count:
                 raise ValueError('Duplicate search hits; window remains pending')
             with connection:
+                before = connection.total_changes
                 connection.executemany('INSERT OR IGNORE INTO items(id,kind,root_id) VALUES(?,\'story\',?)',
                                        ((item_id, item_id) for item_id in ids))
+                inserted = connection.total_changes - before
                 connection.execute("UPDATE windows SET state='done' WHERE start=? AND stop=?", row)
+            if progress:
+                progress.discovered(start, end, split=False, inserted=inserted)
         processed += 1
         print(f'Discovery: {processed} window(s) this run; current={datetime.fromtimestamp(start, UTC).date()}',
               flush=True)
@@ -201,20 +220,35 @@ def save_item(connection, config, job, value):
             follow = follow and any(re.search(pattern, value.get('title') or '', flags)
                                     for pattern, flags in config['patterns'].values())
     # Acknowledging the parent and persisting its children are ONE transaction.
+    inserted = 0
     with connection:
         if follow:
+            before = connection.total_changes
             connection.executemany('''INSERT OR IGNORE INTO items(id,kind,root_id,parent_id)
                                     VALUES(?,'comment',?,?)''',
                                    ((child, root_id, item_id) for child in kids))
+            inserted = connection.total_changes - before
         connection.execute('''UPDATE items SET state='done', attempts=attempts+1,error=NULL,
                               payload=?,eligible=?,downloaded_at=? WHERE id=?''',
                            (json.dumps(value, ensure_ascii=False), int(eligible),
                             datetime.now(UTC).isoformat(), item_id))
+    return inserted, eligible
 
 
-def fetch_items(connection, config, api, workers, limit=0):
+def fetch_items(connection, config, api, workers, limit=0, progress=None):
     with connection:
-        connection.execute("UPDATE items SET state='pending' WHERE state='error'")
+        reset = connection.execute("UPDATE items SET state='pending' WHERE state='error'").rowcount
+    if progress:
+        progress.retried(reset)
+
+    def retrieve(job):
+        if progress:
+            progress.started_item(job)
+        value = api.item(job[0])
+        if progress:
+            progress.request_state(job[0], "received")
+        return value
+
     processed = 0
     pool = ThreadPoolExecutor(max_workers=workers)
     try:
@@ -224,7 +258,7 @@ def fetch_items(connection, config, api, workers, limit=0):
                                          WHERE state='pending' ORDER BY id DESC LIMIT ?''', (count,)).fetchall()
             if not jobs:
                 break
-            futures = {pool.submit(api.item, job[0]): job for job in jobs}
+            futures = {pool.submit(retrieve, job): job for job in jobs}
             failures = []
             for future in as_completed(futures):
                 job = futures[future]
@@ -234,9 +268,13 @@ def fetch_items(connection, config, api, workers, limit=0):
                     with connection:
                         connection.execute("UPDATE items SET state='error',attempts=attempts+1,error=? WHERE id=?",
                                            (str(exc)[:1000], job[0]))
+                    if progress:
+                        progress.failed_item(job, exc)
                     failures.append(job[0])
                 else:
-                    save_item(connection, config, job, value)
+                    inserted, eligible = save_item(connection, config, job, value)
+                    if progress:
+                        progress.completed_item(job, value, inserted, eligible)
                 processed += 1
             if processed <= workers * 2 or processed % 100 < workers * 2:
                 print(f'Download: {processed} item(s) this run; queue progress saved', flush=True)
@@ -270,14 +308,21 @@ def write_status(connection, directory):
     return report
 
 
-def export_items(connection, directory):
+def export_items(connection, directory, progress=None):
+    if progress:
+        progress.begin_export()
+    count = 0
     final = Path(directory) / 'items.jsonl.gz'
     temporary = Path(directory) / 'items.jsonl.gz.part'
     with gzip.open(temporary, 'wt', encoding='utf-8') as output:
         cursor = connection.execute("SELECT payload FROM items WHERE state='done' AND eligible=1 ORDER BY id")
-        for (payload,) in cursor:
+        for count, (payload,) in enumerate(cursor, 1):
             output.write(payload + '\n')
+            if progress and count % 1000 == 0:
+                progress.exported(count)
     temporary.replace(final)
+    if progress:
+        progress.exported(count)
     return final
 
 
@@ -294,8 +339,17 @@ def main():
     parser.add_argument('--max-windows', type=int, default=0,
                         help='Optional discovery budget per invocation; 0=unlimited')
     parser.add_argument('--max-items', type=int, default=0, help='Optional item budget per invocation; 0=unlimited')
-    parser.add_argument('--status', action='store_true', help='Read progress without downloading or locking the run')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--status', action='store_true', help='Read progress without downloading or locking the run')
+    mode.add_argument('--monitor', action='store_true', help='Live terminal monitor; does not start a download')
+    parser.add_argument('--once', action='store_true', help='Print one monitor frame and exit')
+    parser.add_argument('--refresh', type=float, default=0.5, help='Monitor refresh interval in seconds')
     args = parser.parse_args()
+    if args.monitor:
+        from scripts.download_monitor import watch
+        return watch(args.output, interval=args.refresh, once=args.once)
+    if args.once:
+        parser.error("--once requires --monitor")
     if args.status:
         path = (args.output / 'download.sqlite3').resolve()
         if not path.is_file():
@@ -312,19 +366,25 @@ def main():
         connection = open_state(args.output)
         try:
             config = configure(connection, args.weeks, args.include_current_week, args.comments)
-            print(json.dumps(status(connection), indent=2), flush=True)
-            api = Api(args.requests_per_second, args.timeout)
-            # Discovery uses a modest rate independently of the parallel item downloader.
-            api.rate = min(2, args.requests_per_second)
-            discover(connection, api, args.max_windows)
-            api.rate = args.requests_per_second
-            fetch_items(connection, config, api, args.workers, args.max_items)
-            report = write_status(connection, args.output)
-            if report['complete']:
-                print(f'Export: {export_items(connection, args.output)}', flush=True)
-            else:
-                print('Paused by the per-run budget. Run the same command to continue.', flush=True)
-            print(json.dumps(report, indent=2), flush=True)
+            initial = status(connection)
+            covered = connection.execute(
+                "SELECT coalesce(sum(stop-start),0) FROM windows WHERE state='done'").fetchone()[0]
+            print(json.dumps(initial, indent=2), flush=True)
+            with DownloadProgress(args.output, config, initial, covered_seconds=covered) as progress:
+                api = Api(args.requests_per_second, args.timeout, progress=progress)
+                # Discovery uses a modest rate independently of the parallel item downloader.
+                api.rate = min(2, args.requests_per_second)
+                discover(connection, api, args.max_windows, progress=progress)
+                progress.phase("fetch")
+                api.rate = args.requests_per_second
+                fetch_items(connection, config, api, args.workers, args.max_items, progress=progress)
+                report = write_status(connection, args.output)
+                if report['complete']:
+                    print(f'Export: {export_items(connection, args.output, progress=progress)}', flush=True)
+                else:
+                    print('Paused by the per-run budget. Run the same command to continue.', flush=True)
+                progress.finish(report['complete'])
+                print(json.dumps(report, indent=2), flush=True)
         finally:
             write_status(connection, args.output)
             connection.close()
