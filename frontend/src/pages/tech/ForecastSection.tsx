@@ -40,7 +40,7 @@ export function ForecastResult({ forecast: f, techName }: { forecast: Forecast; 
   return (
     <div className={styles.result}>
       <p className={styles.period}>Неделя {formatPeriod(f.target_week, daysFrom(f.target_week, 6))}</p>
-      {archived && <Note>Исторический прогноз по данным 2024 года. Он не описывает текущий интерес.</Note>}
+      {archived && <Note>Исторический прогноз по данным на {formatDate(f.data_through)}. Он не описывает текущий интерес.</Note>}
       <p className={styles.answer}>Прогноз для {techName ?? "этой технологии"}: <strong>{perThousand}</strong>.</p>
       <p className={styles.explanation}>Это доля упоминаний в заголовках, а не число пользователей или оценка качества технологии.</p>
       <dl className={styles.comparison}>
