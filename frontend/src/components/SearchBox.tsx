@@ -1,3 +1,4 @@
+import { t as translate, useLanguage } from "../lib/i18n";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
@@ -21,6 +22,7 @@ interface Props {
 }
 
 export function SearchBox({ variant = "compact", hotkey = false }: Props) {
+  useLanguage();
   const id = useId();
   const inputId = `${id}-input`;
   const listId = `${id}-list`;
@@ -108,16 +110,14 @@ export function SearchBox({ variant = "compact", hotkey = false }: Props) {
   const status = !expanded
     ? ""
     : query.isError
-      ? "Поиск временно недоступен"
+      ? translate("Поиск временно недоступен")
       : notFound
-        ? "Ничего не найдено"
-        : `${items.length} ${plural(items.length, ["подсказка", "подсказки", "подсказок"])}`;
+        ? translate("Ничего не найдено")
+        : `${items.length} ${plural(items.length, [translate("подсказка"), translate("подсказки"), translate("подсказок")])}`;
 
   return (
     <form role="search" className={`${styles.root} ${styles[variant]}`} onSubmit={(e) => e.preventDefault()}>
-      <label htmlFor={inputId} className={variant === "hero" ? styles.label : "visually-hidden"}>
-        Найти технологию
-      </label>
+      <label htmlFor={inputId} className={variant === "hero" ? styles.label : "visually-hidden"}>{translate("Найти технологию")}</label>
       <div className={styles.field}>
         <SearchIcon className={styles.icon} />
         <input
@@ -134,7 +134,7 @@ export function SearchBox({ variant = "compact", hotkey = false }: Props) {
           autoCapitalize="off"
           spellCheck={false}
           enterKeyHint="search"
-          placeholder={variant === "hero" ? "Rust, PostgreSQL, golang, Claude…" : "Найти технологию"}
+          placeholder={variant === "hero" ? "Rust, PostgreSQL, golang, Claude…" : translate("Найти технологию")}
           value={value}
           onChange={(e) => {
             setValue(e.target.value);
@@ -153,8 +153,8 @@ export function SearchBox({ variant = "compact", hotkey = false }: Props) {
       </div>
 
       <div className={styles.popover} hidden={!expanded}>
-        {expanded && q === "" && items.length > 0 && <p className={styles.heading}>Чаще всего в заголовках</p>}
-        <ul id={listId} role="listbox" aria-label="Подсказки" className={styles.list}>
+        {expanded && q === "" && items.length > 0 && <p className={styles.heading}>{translate("Чаще всего в заголовках")}</p>}
+        <ul id={listId} role="listbox" aria-label={translate("Подсказки")} className={styles.list}>
           {items.map((item, i) => (
             <li
               key={item.key}
@@ -174,22 +174,20 @@ export function SearchBox({ variant = "compact", hotkey = false }: Props) {
               </span>
               <span className={styles.meta}>
                 {item.matched && (
-                  <>
-                    по запросу «<Highlight text={item.matched} query={q} />»{" · "}
+                  <>{translate("по запросу «")}<Highlight text={item.matched} query={q} />»{" · "}
                   </>
                 )}
-                {item.category ? `${item.category} · ` : ""}
-                {item.stories > 0 ? countLabel(item.stories, STORIES) : "нет статей в выборке"}
+                {item.category ? `${translate(item.category)} · ` : ""}
+                {item.stories > 0 ? countLabel(item.stories, STORIES) : translate("нет статей в выборке")}
               </span>
             </li>
           ))}
         </ul>
         {notFound && (
           <p className={styles.empty}>
-            «{q}» мы не отслеживаем. Попробуйте другое написание или синоним: «golang», «postgres», «anthropic».
-          </p>
+            «{q}{translate("» мы не отслеживаем. Попробуйте другое написание или синоним: «golang», «postgres», «anthropic».")}</p>
         )}
-        {open && query.isError && <p className={styles.empty}>Поиск временно недоступен. Попробуйте через минуту.</p>}
+        {open && query.isError && <p className={styles.empty}>{translate("Поиск временно недоступен. Попробуйте через минуту.")}</p>}
       </div>
       <p role="status" className="visually-hidden">
         {status}
@@ -199,6 +197,7 @@ export function SearchBox({ variant = "compact", hotkey = false }: Props) {
 }
 
 function Highlight({ text, query }: { text: string; query: string }): ReactNode {
+  useLanguage();
   const i = query ? text.toLowerCase().indexOf(query.toLowerCase()) : -1;
   if (i < 0) return text;
   return (

@@ -1,3 +1,4 @@
+import { t as translate, useLanguage } from "../../lib/i18n";
 import { Link } from "react-router-dom";
 
 import { useTechList } from "../../api/queries";
@@ -11,6 +12,7 @@ const SHOWN = 8;
 
 /** Финал страницы: не тупик, а следующий шаг — переход к соседней технологии. */
 export function RelatedSection({ profile }: { profile: TechProfile }) {
+  useLanguage();
   const { cooccurring, neighbors, name, categories } = profile;
   // Тот же запрос, что у «Статей пока нет»: список берётся из кэша
   const techs = useTechList("stories", 1).data ?? [];
@@ -26,13 +28,13 @@ export function RelatedSection({ profile }: { profile: TechProfile }) {
   if (cooccurring.length === 0 && neighbors.length === 0 && sameCategory.length === 0) return null;
 
   return (
-    <Section id="related" title={`Рядом с ${name}`}>
+    <Section id="related" title={translate`Рядом с ${name}`}>
       <div className={styles.related}>
         {cooccurring.length > 0 && (
           <div>
-            <h3 className={styles.subTitle}>Упоминают в одном заголовке</h3>
+            <h3 className={styles.subTitle}>{translate("Упоминают в одном заголовке")}</h3>
             <BarList
-              label={`Технологии, упомянутые вместе с ${name}`}
+              label={translate`Технологии, упомянутые вместе с ${name}`}
               items={cooccurring.slice(0, SHOWN).map((t) => ({
                 key: t.key,
                 label: t.name,
@@ -45,10 +47,9 @@ export function RelatedSection({ profile }: { profile: TechProfile }) {
         )}
         {neighbors.length > 0 && (
           <div>
-            <h3 className={styles.subTitle}>Обсуждают в похожем контексте</h3>
-            <p className={styles.subLead}>По близости слов в комментариях (модель Word2Vec), от самых близких.</p>
-            <p className={styles.subLead}>Для редких технологий соседи могут быть неустойчивыми.
-              <Link to="/methodology"> Проверить модель на сервере</Link></p>
+            <h3 className={styles.subTitle}>{translate("Обсуждают в похожем контексте")}</h3>
+            <p className={styles.subLead}>{translate("По близости слов в комментариях (модель Word2Vec), от самых близких.")}</p>
+            <p className={styles.subLead}>{translate("Для редких технологий соседи могут быть неустойчивыми.")}<Link to="/methodology">{translate(" Проверить модель на сервере")}</Link></p>
             {/* Значения близости не показываем: на малом корпусе они почти одинаковы и создают ложную точность */}
             <ol className={styles.neighbors}>
               {neighbors.slice(0, SHOWN).map((t) => (
@@ -57,7 +58,7 @@ export function RelatedSection({ profile }: { profile: TechProfile }) {
                 </li>
               ))}
             </ol>
-            {profile.map && <svg viewBox="0 0 400 180" role="group" aria-label={`Фрагмент карты рядом с ${name}`} style={{ width: "100%", maxHeight: "180px" }}>
+            {profile.map && <svg viewBox="0 0 400 180" role="group" aria-label={translate`Фрагмент карты рядом с ${name}`} style={{ width: "100%", maxHeight: "180px" }}>
               {[profile.key, ...neighbors.map((n) => n.key)].map((key) => {
                 const point = techs.find((t) => t.key === key);
                 if (!point || point.map_x == null || point.map_y == null) return null;
@@ -69,15 +70,15 @@ export function RelatedSection({ profile }: { profile: TechProfile }) {
                   <text x={x + 8} y={y + 4} fill="var(--text)" fontSize="12">{point.name}</text></a>;
               })}
             </svg>}
-            <p><Link to="/explore">Открыть полную карту</Link></p>
+            <p><Link to="/explore">{translate("Открыть полную карту")}</Link></p>
           </div>
         )}
         {sameCategory.length > 0 && (
           <div>
-            <h3 className={styles.subTitle}>Из той же категории</h3>
-            <p className={styles.subLead}>{categories.map((c) => c.name).join(", ")} — по числу статей в выборке.</p>
+            <h3 className={styles.subTitle}>{translate("Из той же категории")}</h3>
+            <p className={styles.subLead}>{categories.map((c) => translate(c.name)).join(", ")}{translate(" — по числу статей в выборке.")}</p>
             <BarList
-              label={`Технологии из той же категории, что ${name}`}
+              label={translate`Технологии из той же категории, что ${name}`}
               items={sameCategory.map((t) => ({
                 key: t.key,
                 label: t.name,

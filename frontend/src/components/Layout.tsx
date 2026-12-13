@@ -1,3 +1,4 @@
+import { t as translate, useLanguage } from "../lib/i18n";
 import { useEffect, useRef } from "react";
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-router-dom";
 
@@ -8,9 +9,8 @@ import { MonitorIcon, MoonIcon, SunIcon } from "./icons";
 import styles from "./Layout.module.css";
 import { SearchBox } from "./SearchBox";
 
-const THEME_LABEL = { system: "как в системе", light: "светлая", dark: "тёмная" } as const;
-
 export function Layout() {
+  useLanguage();
   const location = useLocation();
   const isHome = location.pathname === "/";
   const mainRef = useRef<HTMLElement>(null);
@@ -50,25 +50,24 @@ export function Layout() {
   return (
     <div className={styles.shell}>
       <Link className={styles.skip} to={{ search: location.search, hash: "#main" }}
-        onClick={() => mainRef.current?.focus({ preventScroll: true })}>
-        К содержимому
-      </Link>
+        onClick={() => mainRef.current?.focus({ preventScroll: true })}>{translate("К содержимому")}</Link>
       <header className={styles.header}>
         <div className={styles.headerInner}>
-          <Link to="/" className={styles.brand} aria-label="Технологии на Hacker News — на главную">
+          <Link to="/" className={styles.brand} aria-label={translate("Технологии на Hacker News — на главную")}>
             <span className={styles.mark} aria-hidden="true">
               HN
             </span>
-            <span className={styles.brandText}>технологии</span>
+            <span className={styles.brandText}>{translate("технологии")}</span>
           </Link>
-          <nav className={styles.navigation} aria-label="Основная навигация">
-            <NavLink to="/" end>Обзор</NavLink>
-            <NavLink to="/explore">Карта</NavLink>
-            <NavLink to="/compare">Сравнение</NavLink>
-            <NavLink to="/methodology">Методология</NavLink>
+          <nav className={styles.navigation} aria-label={translate("Основная навигация")}>
+            <NavLink to="/" end>{translate("Обзор")}</NavLink>
+            <NavLink to="/explore">{translate("Карта")}</NavLink>
+            <NavLink to="/compare">{translate("Сравнение")}</NavLink>
+            <NavLink to="/methodology">{translate("Методология")}</NavLink>
           </nav>
           <div className={styles.headerSearch}>{!isHome && <SearchBox variant="compact" hotkey />}</div>
           <ThemeToggle />
+          <LanguageToggle />
         </div>
       </header>
       <main id="main" ref={mainRef} tabIndex={-1} className={styles.main}>
@@ -80,7 +79,21 @@ export function Layout() {
   );
 }
 
+function LanguageToggle() {
+  const { language, setLanguage } = useLanguage();
+  return (
+    <div className={styles.languageToggle} role="group" aria-label={translate("Язык интерфейса")}>
+      <button type="button" lang="en" aria-label="English" aria-pressed={language === "en"}
+        onClick={() => setLanguage("en")}>EN</button>
+      <button type="button" lang="ru" aria-label="Русский" aria-pressed={language === "ru"}
+        onClick={() => setLanguage("ru")}>RU</button>
+    </div>
+  );
+}
+
 function ThemeToggle() {
+  useLanguage();
+  const THEME_LABEL = { system: translate("как в системе"), light: translate("светлая"), dark: translate("тёмная") } as const;
   const { theme, cycle } = useTheme();
   const Icon = theme === "light" ? SunIcon : theme === "dark" ? MoonIcon : MonitorIcon;
   return (
@@ -88,8 +101,8 @@ function ThemeToggle() {
       type="button"
       className={styles.iconButton}
       onClick={cycle}
-      aria-label={`Тема: ${THEME_LABEL[theme]}. Переключить`}
-      title={`Тема: ${THEME_LABEL[theme]}`}
+      aria-label={translate`Тема: ${THEME_LABEL[theme]}. Переключить`}
+      title={translate`Тема: ${THEME_LABEL[theme]}`}
     >
       <Icon className={styles.icon} />
     </button>
@@ -97,24 +110,22 @@ function ThemeToggle() {
 }
 
 function Footer() {
+  useLanguage();
   const meta = useMeta().data;
   return (
     <footer className={styles.footer}>
       <div className={styles.footerInner}>
-        <p><Link to="/methodology">Методология и ML</Link></p>
+        <p><Link to="/methodology">{translate("Методология и ML")}</Link></p>
         {meta?.period_start && meta.period_end && (
           <p>
             {endSentence(
-              `Данные: статьи и комментарии Hacker News за ${formatPeriod(meta.period_start, meta.period_end)}` +
-                (meta.computed_at ? `, пересчитаны ${formatDate(meta.computed_at)}` : ""),
+              translate`Данные: статьи и комментарии Hacker News за ${formatPeriod(meta.period_start, meta.period_end)}` +
+                (meta.computed_at ? translate`, пересчитаны ${formatDate(meta.computed_at)}` : ""),
             )}
           </p>
         )}
-        <p>
-          Независимый проект, не связан с Hacker News и Y Combinator. Данные получены через{" "}
-          <a href="https://github.com/HackerNews/API" rel="noopener noreferrer">
-            открытый API Hacker News
-          </a>
+        <p>{translate("Независимый проект, не связан с Hacker News и Y Combinator. Данные получены через")}{" "}
+          <a href="https://github.com/HackerNews/API" rel="noopener noreferrer">{translate("открытый API Hacker News")}</a>
           .
         </p>
       </div>

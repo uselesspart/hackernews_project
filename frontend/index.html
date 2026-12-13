@@ -1,25 +1,27 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Как на Hacker News обсуждают языки, базы данных, ИИ-модели и другие технологии: число статей, тональность комментариев, вовлечённость и связи." />
+    <meta name="description" content="How Hacker News discusses languages, databases, AI models and other technologies: story counts, comment sentiment, engagement and connections." />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/golos-text-variable.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="stylesheet" href="/fonts/golos-text.css" />
-    <title>Технологии на Hacker News</title>
+    <title>Technologies on Hacker News</title>
     <script>
       // До отрисовки, чтобы сохранённая тема не мигала при загрузке
       try {
         var t = localStorage.getItem("theme");
         if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+        var language = localStorage.getItem("language");
+        if (language === "ru" || language === "en") document.documentElement.lang = language;
       } catch (e) {}
     </script>
   </head>
   <body>
     <div id="root"></div>
-    <noscript>Для работы сайта нужен JavaScript. Данные доступны и через API: <a href="/docs">/docs</a>.</noscript>
+    <noscript>This site requires JavaScript. / Для работы сайта нужен JavaScript. API: <a href="/docs">/docs</a>.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

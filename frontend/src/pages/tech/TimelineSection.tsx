@@ -1,3 +1,4 @@
+import { t as translate, useLanguage } from "../../lib/i18n";
 import { useTechTimeline } from "../../api/queries";
 import type { DatasetMeta, TimelineBucket } from "../../api/types";
 import { ColumnChart } from "../../components/charts";
@@ -10,6 +11,7 @@ export const MIN_TIMELINE_DAYS = 28;
 const WEEKLY_MAX_DAYS = 183;
 
 export function TimelineSection({ techKey, meta }: { techKey: string; meta: DatasetMeta | undefined }) {
+  useLanguage();
   const days = meta?.period_start && meta.period_end ? spanDays(meta.period_start, meta.period_end) : 0;
   const enabled = days >= MIN_TIMELINE_DAYS;
   const bucket: TimelineBucket = days > WEEKLY_MAX_DAYS ? "month" : "week";
@@ -19,19 +21,19 @@ export function TimelineSection({ techKey, meta }: { techKey: string; meta: Data
   return (
     <Section
       id="timeline"
-      title="Динамика"
-      lead={bucket === "week" ? "Число статей по неделям." : "Число статей по месяцам."}
+      title={translate("Динамика")}
+      lead={bucket === "week" ? translate("Число статей по неделям.") : translate("Число статей по месяцам.")}
     >
       {query.isError ? (
-        <ErrorState level={3} title="Не удалось загрузить динамику" onRetry={() => void query.refetch()} />
+        <ErrorState level={3} title={translate("Не удалось загрузить динамику")} onRetry={() => void query.refetch()} />
       ) : !query.data ? (
         <Skeleton height={220} />
       ) : (
         <ColumnChart
-          valueLabel="Статей"
+          valueLabel={translate("Статей")}
           points={query.data.points.map((p) => ({
             key: p.period,
-            label: bucket === "week" ? `неделя с ${formatDayMonth(p.period)}` : formatMonth(p.period),
+            label: bucket === "week" ? translate`неделя с ${formatDayMonth(p.period)}` : formatMonth(p.period),
             value: p.stories,
           }))}
         />

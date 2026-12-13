@@ -2,6 +2,12 @@
 
 Vite 5, React 18, TypeScript, TanStack Query, React Router 6, CSS Modules. Графики — свои, на HTML/CSS, без библиотеки.
 
+Переключатель EN / RU в правом верхнем углу меняет язык всего интерфейса без перезагрузки.
+По умолчанию выбран английский; выбор сохраняется в `localStorage.language`.
+Даты, числа и формы множественного числа соответствуют выбранному языку.
+Названия технологий, заголовки статей и цитаты комментариев сохраняются в оригинале.
+Переводы интерфейса находятся в `src/lib/translations.ts`, переключение — в `src/lib/i18n.ts`.
+
 Страницы:
 
 | Путь | Что |
@@ -42,6 +48,7 @@ npm run gen:api      # нужен запущенный API; пишет src/api/s
 ```bash
 npm test             # Vitest + Testing Library, фикстуры — реальные ответы API (src/test/fixtures)
 npm run test:e2e     # Playwright: сценарий поиска и переходов, axe-проверка страниц; нужен запущенный API
+npx playwright test e2e/language.spec.ts  # проверки EN / RU на фикстурах, без API
 ```
 
 Первый запуск E2E: `npx playwright install chromium`.
@@ -60,7 +67,7 @@ npm run build        # статика в dist/
 src/
   api/          клиент, хуки TanStack Query, типы из OpenAPI
   components/   поиск (ARIA combobox), каркас, графики, общие блоки
-  lib/          форматирование по-русски, вывод словами (summary.ts), хуки, тема
+  lib/          языки EN/RU, форматирование, вывод словами (summary.ts), хуки, тема
   pages/        главная, страница технологии и её блоки (pages/tech/)
   styles/       токены (цвета, типографика, движение) и глобальные стили
 ```

@@ -1,3 +1,4 @@
+import { t as translate, useLanguage } from "../lib/i18n";
 import type { ReactNode } from "react";
 
 import { InfoIcon } from "./icons";
@@ -16,6 +17,7 @@ export function Section({
   children: ReactNode;
   aside?: ReactNode;
 }) {
+  useLanguage();
   return (
     <section id={id} aria-labelledby={`${id}-title`} className={styles.section}>
       <div className={styles.sectionHead}>
@@ -32,6 +34,7 @@ export function Section({
 
 /** Служебное пояснение: «мало данных», ограничения метода. Не результат, а статус. */
 export function Note({ children, tone = "info" }: { children: ReactNode; tone?: "info" | "lowdata" }) {
+  useLanguage();
   return (
     <div className={`${styles.note} ${tone === "lowdata" ? styles.lowdata : ""}`}>
       <InfoIcon className={styles.noteIcon} />
@@ -41,10 +44,12 @@ export function Note({ children, tone = "info" }: { children: ReactNode; tone?: 
 }
 
 export function StatRow({ children }: { children: ReactNode }) {
+  useLanguage();
   return <dl className={styles.statRow}>{children}</dl>;
 }
 
 export function StatTile({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
+  useLanguage();
   return (
     <div className={styles.stat}>
       <dt className={styles.statLabel}>{label}</dt>
@@ -55,6 +60,7 @@ export function StatTile({ label, value, hint }: { label: string; value: ReactNo
 }
 
 export function Skeleton({ height = 16, width = "100%" }: { height?: number | string; width?: number | string }) {
+  useLanguage();
   return <span className={styles.skeleton} style={{ height, width }} aria-hidden="true" />;
 }
 
@@ -73,15 +79,14 @@ export function ErrorState({
   /** 1 — страница целиком, 3 — блок внутри раздела */
   level?: 1 | 2 | 3;
 }) {
+  useLanguage();
   const Heading = `h${level}` as const;
   return (
     <div className={styles.state} role={alert ? "alert" : undefined}>
       <Heading className={styles.stateTitle}>{title}</Heading>
       {children && <div className={styles.stateText}>{children}</div>}
       {onRetry && (
-        <button type="button" className={styles.button} onClick={onRetry}>
-          Повторить
-        </button>
+        <button type="button" className={styles.button} onClick={onRetry}>{translate("Повторить")}</button>
       )}
     </div>
   );
@@ -98,6 +103,7 @@ export function Button({
   disabled?: boolean;
   busy?: boolean;
 }) {
+  useLanguage();
   return (
     <button type="button" className={styles.button} onClick={onClick} disabled={disabled} aria-busy={busy}>
       {children}
@@ -106,5 +112,6 @@ export function Button({
 }
 
 export function Chip({ children }: { children: ReactNode }) {
+  useLanguage();
   return <span className={styles.chip}>{children}</span>;
 }
