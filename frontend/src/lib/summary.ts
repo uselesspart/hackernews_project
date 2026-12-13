@@ -1,3 +1,4 @@
+import { t as translate } from "./i18n";
 import type { DatasetMeta, IrrBrief, Sentiment, TechProfile } from "../api/types";
 import { countLabel, formatInt, formatShare, STORIES, timesLabel } from "./format";
 
@@ -10,11 +11,11 @@ export function buildLead(profile: TechProfile, meta: DatasetMeta | undefined): 
   if (stats.stories === 0) return [];
 
   const lead: string[] = [];
-  const of = meta ? ` из ${formatInt(meta.stories)}` : "";
+  const of = meta ? translate` из ${formatInt(meta.stories)}` : "";
   lead.push(
     stats.rank
-      ? `${stats.rank}-е место по числу статей: ${countLabel(stats.stories, STORIES)}${of} в выборке.`
-      : `${countLabel(stats.stories, STORIES)}${of} в выборке.`,
+      ? translate`${stats.rank}-е место по числу статей: ${countLabel(stats.stories, STORIES)}${of} в выборке.`
+      : translate`${countLabel(stats.stories, STORIES)}${of} в выборке.`,
   );
 
   const tone = toneSentence(sentiment, name);
@@ -32,27 +33,27 @@ export function buildLead(profile: TechProfile, meta: DatasetMeta | undefined): 
 export function toneSentence(sentiment: Sentiment, name: string): string | null {
   const { aspect } = sentiment;
   if (aspect.reliable && aspect.pos_share != null && aspect.neg_share != null) {
-    return compareShares(aspect.pos_share, aspect.neg_share, `Когда говорят о ${name},`, "реплик");
+    return compareShares(aspect.pos_share, aspect.neg_share, translate`Когда говорят о ${name},`, translate("реплик"));
   }
   if (sentiment.reliable && sentiment.pos_share != null && sentiment.neg_share != null) {
-    return compareShares(sentiment.pos_share, sentiment.neg_share, `В обсуждениях статей о ${name}`, "комментариев");
+    return compareShares(sentiment.pos_share, sentiment.neg_share, translate`В обсуждениях статей о ${name}`, translate("комментариев"));
   }
-  if (sentiment.n > 0) return `Для оценки тона пока мало комментариев: ${formatInt(sentiment.n)}.`;
+  if (sentiment.n > 0) return translate`Для оценки тона пока мало комментариев: ${formatInt(sentiment.n)}.`;
   return null;
 }
 
 function compareShares(pos: number, neg: number, scope: string, unit: string): string {
   const p = formatShare(pos);
   const n = formatShare(neg);
-  if (pos > neg) return `${scope} позитивных ${unit} больше, чем негативных: ${p} против ${n}.`;
-  if (pos < neg) return `${scope} негативных ${unit} больше, чем позитивных: ${n} против ${p}.`;
-  return `${scope} позитивных и негативных ${unit} поровну: по ${p}.`;
+  if (pos > neg) return translate`${scope} позитивных ${unit} больше, чем негативных: ${p} против ${n}.`;
+  if (pos < neg) return translate`${scope} негативных ${unit} больше, чем позитивных: ${n} против ${p}.`;
+  return translate`${scope} позитивных и негативных ${unit} поровну: по ${p}.`;
 }
 
 export function irrSentence(irr: IrrBrief, name: string): string | null {
   if (!irr.reliable || irr.value == null) return null;
-  if (!irr.significant) return `Убедительной связи упоминания ${name} с числом комментариев не обнаружено: 95 % интервал включает 1.`;
+  if (!irr.significant) return translate`Убедительной связи упоминания ${name} с числом комментариев не обнаружено: 95 % интервал включает 1.`;
   return irr.value >= 1
-    ? `С упоминанием ${name} связано ${timesLabel(irr.value)} большее ожидаемое число комментариев при прочих равных признаках модели.`
-    : `С упоминанием ${name} связано ${timesLabel(1 / irr.value)} меньшее ожидаемое число комментариев при прочих равных признаках модели.`;
+    ? translate`С упоминанием ${name} связано ${timesLabel(irr.value)} большее ожидаемое число комментариев при прочих равных признаках модели.`
+    : translate`С упоминанием ${name} связано ${timesLabel(1 / irr.value)} меньшее ожидаемое число комментариев при прочих равных признаках модели.`;
 }

@@ -1,3 +1,4 @@
+import { t as translate, useLanguage } from "../lib/i18n";
 import { Link, useParams } from "react-router-dom";
 
 import { isNotFound } from "../api/client";
@@ -19,17 +20,18 @@ import { TimelineSection } from "./tech/TimelineSection";
 import styles from "./TechPage.module.css";
 
 export function TechPage() {
+  useLanguage();
   const key = (useParams().key ?? "").toLowerCase();
   const profile = useTechProfile(key);
   const meta = useMeta().data;
   const showSkeleton = useDelayedFlag(profile.isPending);
-  useDocumentTitle(profile.data?.name ?? (isNotFound(profile.error) ? "Не найдено" : null));
+  useDocumentTitle(profile.data?.name ?? (isNotFound(profile.error) ? translate("Не найдено") : null));
 
   if (profile.isError) {
     if (isNotFound(profile.error)) return <UnknownTech query={key} />;
     return (
-      <ErrorState level={1} title="Не удалось загрузить страницу" onRetry={() => void profile.refetch()}>
-        <p>Сервер с данными не ответил. Проверьте соединение и попробуйте ещё раз.</p>
+      <ErrorState level={1} title={translate("Не удалось загрузить страницу")} onRetry={() => void profile.refetch()}>
+        <p>{translate("Сервер с данными не ответил. Проверьте соединение и попробуйте ещё раз.")}</p>
       </ErrorState>
     );
   }
@@ -38,6 +40,7 @@ export function TechPage() {
 }
 
 function TechView({ profile, meta }: { profile: TechProfile; meta: DatasetMeta | undefined }) {
+  useLanguage();
   const hasStories = profile.stats.stories > 0;
   return (
     <article className={styles.page}>
@@ -65,16 +68,17 @@ function TechView({ profile, meta }: { profile: TechProfile; meta: DatasetMeta |
 }
 
 function PageNav({ profile }: { profile: TechProfile }) {
+  useLanguage();
   const links = [
-    ["sentiment", "Тон комментариев"],
-    ["stories", "Статьи"],
-    ["engagement", "Вовлечённость"],
-    ["forecast", "Прогноз интереса"],
-    ...(profile.words.length ? [["words", "О чём говорят"]] : []),
-    ...(profile.cooccurring.length || profile.neighbors.length ? [["related", "Рядом"]] : []),
+    ["sentiment", translate("Тон комментариев")],
+    ["stories", translate("Статьи")],
+    ["engagement", translate("Вовлечённость")],
+    ["forecast", translate("Прогноз интереса")],
+    ...(profile.words.length ? [["words", translate("О чём говорят")]] : []),
+    ...(profile.cooccurring.length || profile.neighbors.length ? [["related", translate("Рядом")]] : []),
   ] as const;
   return (
-    <nav aria-label="Разделы страницы" className={styles.nav}>
+    <nav aria-label={translate("Разделы страницы")} className={styles.nav}>
       <ul>
         {links.map(([id, label]) => (
           <li key={id}>
@@ -87,24 +91,23 @@ function PageNav({ profile }: { profile: TechProfile }) {
 }
 
 function UnknownTech({ query }: { query: string }) {
+  useLanguage();
   return (
     <div className={styles.unknown}>
-      <h1>Такую технологию мы не отслеживаем</h1>
-      <p>
-        Страницы «{query}» нет: в каталоге только технологии, которые мы умеем находить в заголовках статей.
-        Попробуйте поиск — он знает синонимы и терпит опечатки.
-      </p>
+      <h1>{translate("Такую технологию мы не отслеживаем")}</h1>
+      <p>{translate("Страницы «")}{query}{translate("» нет: в каталоге только технологии, которые мы умеем находить в заголовках статей. Попробуйте поиск — он знает синонимы и терпит опечатки.")}</p>
       <SearchBox variant="hero" hotkey />
       <p>
-        <Link to="/">Все отслеживаемые технологии</Link>
+        <Link to="/">{translate("Все отслеживаемые технологии")}</Link>
       </p>
     </div>
   );
 }
 
 function TechSkeleton() {
+  useLanguage();
   return (
-    <div className={styles.skeleton} aria-busy="true" aria-label="Загрузка">
+    <div className={styles.skeleton} aria-busy="true" aria-label={translate("Загрузка")}>
       <Skeleton width={180} height={20} />
       <Skeleton width="40%" height={56} />
       <Skeleton width="70%" height={22} />

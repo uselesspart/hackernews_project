@@ -1,3 +1,4 @@
+import { t as translate, useLanguage } from "../lib/i18n";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -21,6 +22,7 @@ export interface BarItem {
  * Сами значения — текст в строке, поэтому отдельная «табличная» версия не нужна.
  */
 export function BarList({ items, label }: { items: BarItem[]; label: string }) {
+  useLanguage();
   const max = Math.max(...items.map((i) => i.value), 0);
   return (
     <ol className={styles.barList} aria-label={label}>
@@ -58,10 +60,11 @@ export function BarList({ items, label }: { items: BarItem[]; label: string }) {
  * в легенде текстом — цвет не единственный носитель смысла.
  */
 export function SentimentBar({ pos, neu, neg }: { pos: number; neu: number; neg: number }) {
+  useLanguage();
   const parts = [
-    { key: "neg", label: "негативные", share: neg, className: styles.neg },
-    { key: "neu", label: "нейтральные", share: neu, className: styles.neu },
-    { key: "pos", label: "позитивные", share: pos, className: styles.pos },
+    { key: "neg", label: translate("негативные"), share: neg, className: styles.neg },
+    { key: "neu", label: translate("нейтральные"), share: neu, className: styles.neu },
+    { key: "pos", label: translate("позитивные"), share: pos, className: styles.pos },
   ];
   return (
     <figure className={styles.sentiment}>
@@ -99,6 +102,7 @@ export interface ColumnPoint {
 
 /** Столбцы по времени: одна серия, подсказка при наведении, таблица-двойник в <details>. */
 export function ColumnChart({ points, valueLabel }: { points: ColumnPoint[]; valueLabel: string }) {
+  useLanguage();
   const [hover, setHover] = useState<number | null>(null);
   const max = Math.max(...points.map((p) => p.value), 1);
   const ticks = niceTicks(max);
@@ -151,11 +155,11 @@ export function ColumnChart({ points, valueLabel }: { points: ColumnPoint[]; val
         </div>
       </div>
       <details className={styles.table}>
-        <summary>Таблица значений</summary>
+        <summary>{translate("Таблица значений")}</summary>
         <table>
           <thead>
             <tr>
-              <th scope="col">Период</th>
+              <th scope="col">{translate("Период")}</th>
               <th scope="col">{valueLabel}</th>
             </tr>
           </thead>

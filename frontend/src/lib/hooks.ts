@@ -1,3 +1,4 @@
+import { t as translate, useLanguage } from "./i18n";
 import { useEffect, useState } from "react";
 
 export function useDebouncedValue<T>(value: T, delayMs: number): T {
@@ -27,8 +28,9 @@ export function useDelayedFlag(active: boolean, delayMs = 400): boolean {
 }
 
 export function useDocumentTitle(title: string | null) {
+  const { language } = useLanguage();
   useEffect(() => {
-    if (title) document.title = `${title} — технологии на Hacker News`;
-    else document.title = "Технологии на Hacker News";
-  }, [title]);
+    if (title) document.title = translate`${title} — технологии на Hacker News`;
+    else document.title = translate("Технологии на Hacker News");
+  }, [title, language]);
 }
